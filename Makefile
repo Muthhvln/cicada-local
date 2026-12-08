@@ -1,12 +1,13 @@
-.PHONY: help install dev test test-real lint hud build clean
+.PHONY: help install dev test test-real lint hud demo build clean
 
 help:
-	@echo "make install  - editable install with HUD"
-	@echo "make test     - unit test suite (no network)"
-	@echo "make test-real- real Silero + Whisper run (needs CICADA_TEST_AUDIO)"
-	@echo "make lint     - ruff"
-	@echo "make hud      - launch the overlay"
-	@echo "make build    - PyInstaller standalone binary"
+	@echo "make install   - editable install with HUD"
+	@echo "make test      - unit test suite (no network)"
+	@echo "make test-real - real Silero + Whisper run (needs CICADA_TEST_AUDIO)"
+	@echo "make lint      - ruff"
+	@echo "make hud       - launch the overlay"
+	@echo "make demo      - end-to-end tour with a public-domain clip"
+	@echo "make build     - PyInstaller standalone binary"
 
 install:
 	python -m pip install -e ".[ui]"
@@ -25,6 +26,9 @@ lint:
 
 hud:
 	cicada hud
+
+demo:
+	./scripts/demo.sh
 
 build:
 	python scripts/build.py

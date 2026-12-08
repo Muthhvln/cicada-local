@@ -21,6 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions use Sem
 - `cicada languages`; language flags accept codes *or* names (`hi` / `Hindi`).
 - `--model` override on `transcribe`, `record` and `hud`.
 - `doctor` now reports whether the configured LLM model is actually pulled.
+- One-command demo (`scripts/demo.sh`, `make demo`) and an animated HUD GIF.
 
 ### Fixed
 - Qt parsed `#RRGGBBAA` spans as `#AARRGGBB`, tinting HUD text teal.

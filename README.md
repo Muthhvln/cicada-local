@@ -79,6 +79,18 @@ Don't want to activate? Every command also works through the wrapper:
 `meeting.wav` is *your* recording — any format ffmpeg/libsndfile can read (wav, mp3,
 m4a, flac, ogg, mp4, mkv, …).
 
+## Try the demo
+
+One command downloads a public-domain speech clip, transcribes it, searches the
+result, and exports subtitles:
+
+```bash
+./scripts/demo.sh
+./scripts/demo.sh talk.mp3 Hindi English   # your file, source language, target language
+```
+
+![Animated Cicada HUD demo](docs/hud-demo.gif)
+
 With Nix, `nix develop` provides Python, ffmpeg and Ollama in one shell.
 
 ## Commands
