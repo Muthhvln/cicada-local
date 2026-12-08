@@ -271,7 +271,11 @@ UI tests run with `QT_QPA_PLATFORM=offscreen` and skip automatically if Qt canno
 - **Notes/translation empty:** Ollama isn't running. `./scripts/ollama.sh`, then
   `ollama pull qwen2.5:3b`. `cicada doctor` now tells you if the model is missing.
 - **Non-English text is gibberish:** use `--model small` (or `medium`) and force the
-  language, e.g. `cicada transcribe talk.mp3 --model small --language te`.
+  language, e.g. `cicada transcribe talk.mp3 --model small --language te`. Hindi is
+  good with `small`; Telugu/Tamil usually need `medium` or `large-v3`.
+- **Ollama disappears after reboot (NixOS):** `./scripts/ollama.sh` is a foreground
+  helper. For a persistent service add `services.ollama.enable = true;` to your NixOS
+  configuration, or run `systemctl --user enable --now ollama` on a normal distro.
 - **Whisper invents phrases on music/noise:** low-confidence segments are filtered by
   default. To be stricter, raise `[stt] log_prob_threshold` toward `-0.5`, lower
   `compression_ratio_threshold` to `2.0`, or use `model = "small"`. Pass
