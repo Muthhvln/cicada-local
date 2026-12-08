@@ -15,7 +15,14 @@ from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 
 hiddenimports = []
-for package in ("faster_whisper", "ctranslate2", "onnxruntime", "soundcard", "soundfile"):
+for package in (
+    "faster_whisper",
+    "ctranslate2",
+    "onnxruntime",
+    "soundcard",
+    "soundfile",
+    "shiboken6",
+):
     hiddenimports += collect_submodules(package)
 hiddenimports += [
     "cicada.ui.hud",

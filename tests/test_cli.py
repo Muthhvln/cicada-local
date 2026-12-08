@@ -1,5 +1,24 @@
+import subprocess
+import sys
+from pathlib import Path
+
 from cicada.cli import main
 from cicada.store import Store
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_entry_point_works_as_a_script():
+    """PyInstaller executes __main__.py as a top-level script (no package)."""
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "cicada" / "__main__.py"), "--version"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "cicada-local" in proc.stdout
 
 
 def test_show_and_search_use_the_db_override(tmp_path, capsys):

@@ -311,6 +311,11 @@ UI tests run with `QT_QPA_PLATFORM=offscreen` and skip automatically if Qt canno
 - **Ollama disappears after reboot (NixOS):** `./scripts/ollama.sh` is a foreground
   helper. For a persistent service add `services.ollama.enable = true;` to your NixOS
   configuration, or run `systemctl --user enable --now ollama` on a normal distro.
+- **“NixOS cannot run dynamically linked executables”** when using a release binary:
+  NixOS does not use the standard ELF loader. Use `./scripts/install-desktop.sh`
+  (recommended), `nix develop`, or the Python install instead.
+- **Desktop entry missing:** run `./scripts/install-desktop.sh`, then log out/in (or
+  `update-desktop-database`). Launch with `cicada app` to verify.
 - **Whisper invents phrases on music/noise:** low-confidence segments are filtered by
   default. To be stricter, raise `[stt] log_prob_threshold` toward `-0.5`, lower
   `compression_ratio_threshold` to `2.0`, or use `model = "small"`. Pass
