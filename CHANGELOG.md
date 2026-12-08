@@ -3,7 +3,7 @@
 All notable changes to Cicada Local are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions use SemVer.
 
-## [0.2.0] — 2026-12-08
+## [0.3.0] — 2026-12-08
 
 ### Added
 - PySide6 floating subtitle HUD (`cicada hud`): translucent, always-on-top,
