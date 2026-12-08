@@ -1,0 +1,39 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local app data: transcripts, indexes, captures, models
+*.db
+*.db-wal
+*.db-shm
+models/
+*.onnx
+*.wav
+*.m4a
+*.mp3
+*.flac
+captures/
+recordings/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Secrets (cloud keys are opt-in; never commit them)
+.env
+.env.*

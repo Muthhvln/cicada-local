@@ -1,0 +1,15 @@
+Cicada Local
+Copyright 2026 Cicada contributors
+
+This product includes software developed by third parties under their own
+licenses. Model weights are downloaded at runtime and are not distributed
+with this repository:
+
+  - Silero VAD — MIT — https://github.com/snakers4/silero-vad
+  - faster-whisper — MIT — https://github.com/SYSTRAN/faster-whisper
+  - Whisper model weights — MIT — https://github.com/openai/whisper
+  - Qwen2.5 model weights — Apache-2.0 — https://huggingface.co/Qwen
+
+Cicada Local is an independent implementation. If you copy code from the
+upstream "Cicada" project (Apache-2.0), retain its copyright notice here and
+in the relevant source files.

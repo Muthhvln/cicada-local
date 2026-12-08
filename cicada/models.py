@@ -1,0 +1,33 @@
+"""Model asset management.
+
+Weights are never committed. They are fetched on demand into the user
+data dir (``~/.local/share/cicada/models`` by default).
+"""
+
+from __future__ import annotations
+
+import logging
+import urllib.request
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+SILERO_URL = (
+    "https://raw.githubusercontent.com/snakers4/silero-vad/master/"
+    "src/silero_vad/data/silero_vad.onnx"
+)
+
+
+def download_silero(target_dir: str | Path) -> Path:
+    """Download the Silero VAD v5 ONNX model if it is not present."""
+    target_dir = Path(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    dest = target_dir / "silero_vad.onnx"
+    if dest.is_file() and dest.stat().st_size > 0:
+        return dest
+    log.info("downloading Silero VAD -> %s", dest)
+    tmp = dest.with_suffix(".onnx.part")
+    with urllib.request.urlopen(SILERO_URL, timeout=60) as resp, tmp.open("wb") as fh:
+        fh.write(resp.read())
+    tmp.replace(dest)
+    return dest

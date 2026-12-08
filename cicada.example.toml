@@ -1,0 +1,40 @@
+# Example configuration. Copy to ./cicada.toml or
+# ~/.local/share/cicada/cicada.toml (Linux) and edit.
+# Every value below is also the built-in default.
+
+[audio]
+sample_rate = 16000
+frame_size = 512        # 32 ms; required by Silero VAD v5
+device = ""             # empty = default loopback/mic; see `cicada devices`
+loopback = true         # capture system audio instead of the microphone
+
+[vad]
+engine = "silero"       # "silero" | "energy"
+threshold = 0.5
+min_speech_ms = 250
+min_silence_ms = 500
+speech_pad_ms = 200
+
+[stt]
+engine = "faster-whisper"
+model = "base"          # tiny | base | small | medium | large-v3
+device = "auto"         # auto | cpu | cuda
+compute_type = "auto"   # auto | int8 | float16 | float32
+language = ""           # empty = autodetect
+beam_size = 1
+
+[llm]
+enabled = true
+base_url = "http://localhost:11434/v1"
+model = "qwen2.5:3b"
+api_key = "ollama"
+translate_to = ""       # e.g. "English"; empty = no translation
+
+[store]
+path = ""               # empty = <data dir>/cicada.db
+
+# --- Opt into the cloud (optional) --------------------------------------
+# [llm]
+# base_url = "https://openrouter.ai/api/v1"
+# model = "qwen/qwen-2.5-7b-instruct"
+# api_key = "sk-..."    # or set CICADA_LLM_API_KEY instead of committing it
