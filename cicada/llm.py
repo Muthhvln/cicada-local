@@ -73,3 +73,6 @@ class NullLLM:
 
     def summarize(self, transcript: str) -> str:
         return ""
+
+    def translate(self, text: str, target_language: str) -> str:
+        return ""

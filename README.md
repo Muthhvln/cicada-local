@@ -85,7 +85,7 @@ With Nix, `nix develop` provides Python, ffmpeg and Ollama in one shell.
 | `cicada doctor` | Explain what is missing and whether it is critical |
 | `cicada transcribe FILE` | Offline decode → segment → transcribe → summarise |
 | `cicada record` | Live capture (system loopback by default, `--mic` for mic) |
-| `cicada hud` | Frameless always-on-top captions; double-click toggles click-through |
+| `cicada hud` | Frameless always-on-top captions; `--language`, `--translate`, click-through |
 | `cicada search QUERY` | FTS5 search with highlighted snippets |
 | `cicada meetings` / `show ID` | Browse stored records |
 | `cicada export ID --format srt` | Markdown, SRT or JSON export |
@@ -112,6 +112,45 @@ click_through = false
 
 The HUD is a thin view over `SubtitleModel`; the same pipeline drives `record`,
 `transcribe`, or any future tray/socket front-end.
+
+## Languages & translation
+
+Whisper auto-detects the spoken language by default. On short or noisy chunks it
+sometimes guesses English; forcing the language is both faster and more accurate:
+
+```bash
+cicada transcribe meeting.mp3 --language te      # Telugu
+cicada hud --language hi                          # Hindi live captions
+cicada record --language es                       # Spanish
+```
+
+Use ISO codes (`en`, `hi`, `te`, `ta`, `es`, `fr`, `de`, `zh`, `ja`, …). The
+`base` model is multilingual but weak on non-English accents; set
+`model = "small"` or `"medium"` in `cicada.toml` for a large accuracy jump.
+
+To *translate* captions into another language, keep Whisper transcribing the source
+language and let the local LLM translate each finished caption:
+
+```bash
+cicada hud --translate English          # Telugu/Hindi speech -> English captions
+cicada hud --language te --translate English
+cicada transcribe meeting.mp3 --translate English
+```
+
+Or set it once in `cicada.toml` (applies to HUD, record and files):
+
+```toml
+[llm]
+enabled = true
+translate_to = "English"
+```
+
+Translation needs Ollama running (`ollama serve`, `ollama pull qwen2.5:3b`) or any
+OpenAI-compatible endpoint. If it is unavailable, captions fall back to the
+original language instead of disappearing. The stored transcript always keeps the
+source language; the translated text is saved as a `translation` note at the end.
+Whisper's built-in `--task translate` (English-only) is not exposed because the
+LLM route supports any target language.
 
 ## Speaker labels (beta)
 

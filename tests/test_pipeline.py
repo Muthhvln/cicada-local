@@ -86,6 +86,60 @@ def test_speaker_labels_are_stored_and_events_emitted(tmp_path):
     pipeline.store.close()
 
 
+class FakeTranslator(NullLLM):
+    def __init__(self, mapping):
+        self.mapping = mapping
+        self.calls = []
+
+    def translate(self, text, target_language):
+        self.calls.append((text, target_language))
+        return self.mapping.get(text, f"[{target_language}] {text}")
+
+
+def test_live_captions_are_translated_but_transcript_is_kept(tmp_path):
+    pipeline = make_pipeline(tmp_path)
+    pipeline.llm = FakeTranslator({"we shipped the budget": "हमने बजट भेज दिया"})
+    pipeline.translated_to = "Hindi"
+    events = []
+    pipeline.on_segment = events.append
+
+    t = np.arange(SR) / SR
+    speech = (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+    audio = np.concatenate([np.zeros(SR // 2, np.float32), speech, np.zeros(SR, np.float32)])
+    pipeline.begin("Translated")
+    for start in range(0, len(audio), FRAME):
+        pipeline.feed(audio[start : start + FRAME])
+    pipeline.end(summarize=False)
+
+    assert [e.text for e in events] == ["हमने बजट भेज दिया"]
+    assert pipeline.store.segments(1)[0].text == "we shipped the budget"
+    assert pipeline.llm.calls == [("we shipped the budget", "Hindi")]
+    pipeline.store.close()
+
+
+def test_translation_failure_falls_back_to_source_text(tmp_path):
+    class BrokenLLM(NullLLM):
+        def translate(self, text, target_language):
+            raise RuntimeError("ollama down")
+
+    pipeline = make_pipeline(tmp_path)
+    pipeline.llm = BrokenLLM()
+    pipeline.translated_to = "French"
+    events = []
+    pipeline.on_segment = events.append
+
+    t = np.arange(SR) / SR
+    speech = (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+    audio = np.concatenate([np.zeros(SR // 2, np.float32), speech, np.zeros(SR, np.float32)])
+    pipeline.begin("Fallback")
+    for start in range(0, len(audio), FRAME):
+        pipeline.feed(audio[start : start + FRAME])
+    pipeline.end(summarize=False)
+
+    assert [e.text for e in events] == ["we shipped the budget"]
+    pipeline.store.close()
+
+
 def test_broken_callback_does_not_break_capture(tmp_path):
     pipeline = make_pipeline(tmp_path)
 

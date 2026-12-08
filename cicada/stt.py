@@ -87,6 +87,7 @@ class FasterWhisperTranscriber:
         return self._model
 
     def transcribe(self, audio: np.ndarray, language: str | None = None) -> Transcription:
+        language = language or None  # "" means autodetect, same as None
         if audio.size == 0:
             return Transcription(text="", language=language)
         model = self._load()

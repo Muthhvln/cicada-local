@@ -20,7 +20,9 @@ engine = "faster-whisper"
 model = "base"          # tiny | base | small | medium | large-v3
 device = "auto"         # auto | cpu | cuda
 compute_type = "auto"   # auto | int8 | float16 | float32
-language = ""           # empty = autodetect
+language = ""           # empty = autodetect; or ISO code: en, hi, te, ta, es, fr…
+                        # short/noisy chunks can be misdetected as English, so
+                        # forcing the code is faster and more accurate.
 beam_size = 1
 # Reject low-confidence output (Whisper hallucinates on music/noise).
 filter_hallucinations = true
@@ -33,7 +35,8 @@ enabled = true
 base_url = "http://localhost:11434/v1"
 model = "qwen2.5:3b"
 api_key = "ollama"
-translate_to = ""       # e.g. "English"; empty = no translation
+translate_to = ""       # e.g. "English"; HUD shows translated captions;
+                        # the transcript stays in the spoken language.
 
 [diarize]
 enabled = false         # beta heuristic speaker labels

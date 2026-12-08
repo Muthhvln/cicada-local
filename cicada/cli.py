@@ -36,19 +36,24 @@ def _build_parser() -> argparse.ArgumentParser:
     p_transcribe.add_argument("file", type=Path)
     p_transcribe.add_argument("--title")
     p_transcribe.add_argument("--language", help="force a Whisper language code, e.g. 'en'")
-    p_transcribe.add_argument("--translate", metavar="LANG", help="also translate notes into LANG")
+    p_transcribe.add_argument(
+        "--translate", metavar="LANG", help="translate captions/notes into LANG (needs the LLM)"
+    )
     p_transcribe.add_argument("--no-summary", action="store_true")
 
     p_record = sub.add_parser("record", help="capture live system audio")
     p_record.add_argument("--title", default="Live meeting")
     p_record.add_argument("--duration", type=float, help="stop after N seconds (default: Ctrl-C)")
-    p_record.add_argument("--translate", metavar="LANG")
+    p_record.add_argument("--language", help="force a Whisper language code, e.g. 'en', 'te', 'hi'")
+    p_record.add_argument("--translate", metavar="LANG", help="translate captions/notes into LANG")
     p_record.add_argument("--no-summary", action="store_true")
     p_record.add_argument("--mic", action="store_true", help="use the microphone instead of loopback")
 
     p_hud = sub.add_parser("hud", help="floating live-caption overlay")
     p_hud.add_argument("--title", default="Live meeting")
     p_hud.add_argument("--duration", type=float, help="close after N seconds")
+    p_hud.add_argument("--language", help="force a Whisper language code, e.g. 'en', 'te', 'hi'")
+    p_hud.add_argument("--translate", metavar="LANG", help="show captions translated into LANG")
     p_hud.add_argument("--mic", action="store_true", help="use the microphone instead of loopback")
 
     p_search = sub.add_parser("search", help="full-text search across all meetings")
@@ -90,6 +95,11 @@ def _config(args: argparse.Namespace) -> Config:
 def _cmd_transcribe(args: argparse.Namespace, cfg: Config) -> int:
     from .pipeline import make_pipeline
 
+    if args.language:
+        cfg.stt.language = args.language
+    if args.translate:
+        cfg.llm.translate_to = args.translate
+
     path = args.file.expanduser()
     if not path.is_file():
         print(f"error: file not found: {path}", file=sys.stderr)
@@ -121,6 +131,11 @@ def _cmd_record(args: argparse.Namespace, cfg: Config) -> int:
 
     from .audio import AudioCapture
     from .pipeline import FramePump, make_pipeline
+
+    if args.language:
+        cfg.stt.language = args.language
+    if args.translate:
+        cfg.llm.translate_to = args.translate
 
     with Store(cfg.db_path()) as store:
         pipeline = make_pipeline(cfg, store)
@@ -160,6 +175,11 @@ def _cmd_hud(args: argparse.Namespace, cfg: Config) -> int:
         )
         return 1
     from .ui.app import run_hud
+
+    if args.language:
+        cfg.stt.language = args.language
+    if args.translate:
+        cfg.llm.translate_to = args.translate
 
     return run_hud(cfg, title=args.title, mic=args.mic, duration_s=args.duration)
 

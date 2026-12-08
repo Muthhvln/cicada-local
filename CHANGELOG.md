@@ -16,6 +16,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions use Sem
 - PyInstaller spec, `scripts/build.py`, and tag-driven release workflow for
   Linux/macOS/Windows.
 - Real-model integration tests (opt-in) and headless HUD render tests.
+- `--language` on `hud` and `record`, and per-caption live translation
+  (`--translate LANG` / `[llm] translate_to`) for any target language.
 
 ### Fixed
 - Qt parsed `#RRGGBBAA` spans as `#AARRGGBB`, tinting HUD text teal.
@@ -23,6 +25,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions use Sem
 - `show --db` read the default database instead of the override.
 - `process_frames` returned `0` after ending the meeting.
 - Energy VAD classified digital silence as speech after its noise floor collapsed.
+- `transcribe --language` was parsed but never applied; empty `language = ""` now
+  means autodetect instead of being passed to Whisper as a literal code.
 - Requirements were capped below Python 3.13 despite working wheels.
 
 ## [0.1.0] — 2026-12-08

@@ -152,6 +152,11 @@ class Config:
             cfg.llm.api_key = env_key
         if env_db := os.environ.get("CICADA_DB"):
             cfg.store.path = env_db
+        # TOML has no null, so users write `language = ""` for "autodetect".
+        # Normalise both empty strings to None before they reach Whisper.
+        cfg.stt.language = cfg.stt.language or None
+        cfg.audio.device = cfg.audio.device or None
+        cfg.llm.translate_to = cfg.llm.translate_to or None
         return cfg
 
 

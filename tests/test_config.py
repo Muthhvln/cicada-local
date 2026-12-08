@@ -37,6 +37,14 @@ ignored = true
     assert cfg.audio.sample_rate == 16_000  # untouched
 
 
+def test_empty_language_means_autodetect(tmp_path):
+    config_path = tmp_path / "cicada.toml"
+    config_path.write_text('[stt]\nlanguage = ""\n\n[llm]\ntranslate_to = ""\n', encoding="utf-8")
+    cfg = Config.load(config_path)
+    assert cfg.stt.language is None
+    assert cfg.llm.translate_to is None
+
+
 def test_env_overrides(tmp_path, monkeypatch):
     monkeypatch.setenv("CICADA_LLM_BASE_URL", "https://openrouter.ai/api/v1")
     monkeypatch.setenv("CICADA_LLM_API_KEY", "sk-test")

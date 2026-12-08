@@ -49,6 +49,7 @@ class MeetingPipeline:
         llm: LLM | None = None,
         sample_rate: int = 16_000,
         language: str | None = None,
+        translated_to: str | None = None,
         diarizer: Diarizer | None = None,
         on_segment: Callable[[SegmentEvent], None] | None = None,
     ) -> None:
@@ -58,6 +59,9 @@ class MeetingPipeline:
         self.llm = llm
         self.sample_rate = sample_rate
         self.language = language
+        # When set, every finished caption is also translated for the UI.
+        # The stored transcript stays in the source language.
+        self.translated_to = translated_to
         self.diarizer: Diarizer = diarizer or NullDiarizer()
         self.on_segment = on_segment
         self.meeting_id: int | None = None
@@ -92,6 +96,11 @@ class MeetingPipeline:
         llm = OllamaLLM(
             config.llm.base_url, config.llm.model, config.llm.api_key, config.llm.timeout_s
         ) if config.llm.enabled else None
+        if config.llm.translate_to and llm is None:
+            log.warning(
+                "translation requested (%s) but [llm] enabled=false; captions stay in the source language",
+                config.llm.translate_to,
+            )
         diarizer = make_diarizer(
             config.diarize.enabled,
             threshold=config.diarize.threshold,
@@ -106,6 +115,7 @@ class MeetingPipeline:
             llm,
             config.audio.sample_rate,
             config.stt.language,
+            translated_to=config.llm.translate_to,
             diarizer=diarizer,
         )
 
@@ -140,13 +150,32 @@ class MeetingPipeline:
         speaker = self.diarizer.assign(audio)
         self.store.add_segment(meeting_id, start_s, end_s, text, speaker=speaker)
         log.debug("[%0.1fs]%s %s", start_s, f" {speaker}:" if speaker else "", text)
+
+        caption = text
+        if self.translated_to and self.llm is not None:
+            caption = self._translate_for_caption(text)
+
         if self.on_segment is not None:
-            event = SegmentEvent(text, start_s, end_s, speaker, meeting_id)
+            event = SegmentEvent(caption, start_s, end_s, speaker, meeting_id)
             try:
                 self.on_segment(event)
             except Exception:  # noqa: BLE001 - a broken front-end must not stop capture
                 log.exception("segment callback failed")
         return text
+
+    def _translate_for_caption(self, text: str) -> str:
+        """Best-effort per-segment translation for live captions.
+
+        Keeps the original transcript in storage; only the caption shown in
+        the UI is translated. If the local model is down we keep the source
+        text rather than dropping the caption.
+        """
+        try:
+            translated = self.llm.translate(text, self.translated_to)
+        except Exception as exc:  # noqa: BLE001 - captions must keep flowing
+            log.debug("caption translation failed: %s", exc)
+            return text
+        return translated.strip() or text
 
     def end(self, summarize: bool = True, translate_to: str | None = None) -> dict:
         """Flush the segmenter, close the meeting and optionally add notes."""
@@ -164,7 +193,7 @@ class MeetingPipeline:
                     if summary:
                         self.store.set_note(meeting_id, "summary", summary)
                         notes["summary"] = summary
-                    target = translate_to
+                    target = translate_to or self.translated_to
                     if target:
                         translated = self.llm.translate(transcript, target)
                         if translated:
