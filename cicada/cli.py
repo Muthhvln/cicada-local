@@ -282,6 +282,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
     logging.basicConfig(level=args.log_level, format="%(levelname)s %(name)s: %(message)s")
+    if args.log_level != "DEBUG":
+        # Library chatter (HF HTTP calls, per-chunk decoder stats) is noise for users.
+        for noisy in (
+            "httpx",
+            "httpx2",
+            "httpcore",
+            "httpcore2",
+            "urllib3",
+            "faster_whisper",
+            "huggingface_hub",
+            "filelock",
+            "onnxruntime",
+        ):
+            logging.getLogger(noisy).setLevel(logging.WARNING)
     cfg = _config(args)
 
     handlers = {

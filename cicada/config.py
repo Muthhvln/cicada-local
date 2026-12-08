@@ -72,6 +72,11 @@ class STTConfig:
     compute_type: str = "auto"  # auto | int8 | int8_float16 | float16 | float32
     language: str | None = None  # None = autodetect
     beam_size: int = 1
+    # Drop low-confidence / repetitive output (Whisper hallucinates on music).
+    filter_hallucinations: bool = True
+    no_speech_threshold: float = 0.6
+    log_prob_threshold: float = -1.0
+    compression_ratio_threshold: float = 2.4
 
 
 @dataclass

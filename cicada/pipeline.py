@@ -84,6 +84,10 @@ class MeetingPipeline:
             config.stt.device,
             config.stt.compute_type,
             config.stt.beam_size,
+            filter_hallucinations=config.stt.filter_hallucinations,
+            no_speech_threshold=config.stt.no_speech_threshold,
+            log_prob_threshold=config.stt.log_prob_threshold,
+            compression_ratio_threshold=config.stt.compression_ratio_threshold,
         )
         llm = OllamaLLM(
             config.llm.base_url, config.llm.model, config.llm.api_key, config.llm.timeout_s
@@ -167,7 +171,8 @@ class MeetingPipeline:
                             self.store.set_note(meeting_id, "translation", translated)
                             notes["translation"] = translated
                 except Exception as exc:  # noqa: BLE001 - notes are best-effort
-                    log.warning("LLM notes skipped: %s", exc)
+                    log.info("notes skipped (LLM unavailable): %s", exc)
+                    log.info("hint: start Ollama and `ollama pull qwen2.5:3b`, or set [llm] enabled=false")
 
         self.meeting_id = None
         return {"meeting_id": meeting_id, "notes": notes}

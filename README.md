@@ -222,6 +222,10 @@ UI tests run with `QT_QPA_PLATFORM=offscreen` and skip automatically if Qt canno
 - **No audio device / loopback missing (Linux):** install `libpulse`; PipeWire's
   PulseAudio compatibility provides loopback. Then `cicada devices`.
 - **Notes empty:** Ollama isn't running. `ollama serve`, then `ollama pull qwen2.5:3b`.
+- **Whisper invents phrases on music/noise:** low-confidence segments are filtered by
+  default. To be stricter, raise `[stt] log_prob_threshold` toward `-0.5`, lower
+  `compression_ratio_threshold` to `2.0`, or use `model = "small"`. Pass
+  `filter_hallucinations = false` to see everything again.
 - **NixOS:** pip wheels need system libraries on the loader path; use the provided
   `flake.nix` dev shell rather than the bare system Python.
 - **HUD import error on a headless box:** expected; the CLI and `record` still work.

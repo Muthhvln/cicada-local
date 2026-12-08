@@ -58,11 +58,19 @@ class FasterWhisperTranscriber:
         compute_type: str = "auto",
         beam_size: int = 1,
         download_root: str | None = None,
+        filter_hallucinations: bool = True,
+        no_speech_threshold: float = 0.6,
+        log_prob_threshold: float = -1.0,
+        compression_ratio_threshold: float = 2.4,
     ) -> None:
         self.model_name = model
         self.device, self.compute_type = _resolve_device(device, compute_type)
         self.beam_size = beam_size
         self.download_root = download_root
+        self.filter_hallucinations = filter_hallucinations
+        self.no_speech_threshold = no_speech_threshold
+        self.log_prob_threshold = log_prob_threshold
+        self.compression_ratio_threshold = compression_ratio_threshold
         self._model = None
 
     def _load(self):
@@ -88,9 +96,32 @@ class FasterWhisperTranscriber:
             beam_size=self.beam_size,
             vad_filter=False,  # we already segmented with Silero
             condition_on_previous_text=False,
+            no_speech_threshold=self.no_speech_threshold,
+            log_prob_threshold=self.log_prob_threshold,
+            compression_ratio_threshold=self.compression_ratio_threshold,
         )
-        text = " ".join(seg.text.strip() for seg in segments).strip()
+        kept = [seg.text.strip() for seg in segments if self._keep(seg)]
+        text = " ".join(part for part in kept if part).strip()
         return Transcription(text=text, language=getattr(info, "language", language))
+
+    def _keep(self, segment) -> bool:
+        """Reject empty, low-confidence or repetitive decoder output.
+
+        Whisper happily emits plausible-sounding sentences for music or
+        background noise; these three signals catch most of them.
+        """
+        text = (getattr(segment, "text", "") or "").strip()
+        if not text:
+            return False
+        if not self.filter_hallucinations:
+            return True
+        if getattr(segment, "no_speech_prob", 0.0) > self.no_speech_threshold:
+            return False
+        if getattr(segment, "avg_logprob", 0.0) < self.log_prob_threshold:
+            return False
+        return (
+            getattr(segment, "compression_ratio", 0.0) <= self.compression_ratio_threshold
+        )
 
 
 def make_transcriber(
@@ -100,6 +131,10 @@ def make_transcriber(
     compute_type: str = "auto",
     beam_size: int = 1,
     download_root: str | None = None,
+    filter_hallucinations: bool = True,
+    no_speech_threshold: float = 0.6,
+    log_prob_threshold: float = -1.0,
+    compression_ratio_threshold: float = 2.4,
 ) -> Transcriber:
     if engine == "null":
         return NullTranscriber()
@@ -110,6 +145,10 @@ def make_transcriber(
             compute_type=compute_type,
             beam_size=beam_size,
             download_root=download_root,
+            filter_hallucinations=filter_hallucinations,
+            no_speech_threshold=no_speech_threshold,
+            log_prob_threshold=log_prob_threshold,
+            compression_ratio_threshold=compression_ratio_threshold,
         )
     raise ValueError(f"unknown STT engine: {engine!r}")
 
