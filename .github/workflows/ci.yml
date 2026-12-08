@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
@@ -14,9 +18,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        # Lowest, current, and newest supported interpreter.
+        # macOS runners are scarce: cover the platform on one interpreter and
+        # spend the wider interpreter matrix on Linux and Windows.
+        os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.12", "3.14"]
+        include:
+          - os: macos-latest
+            python: "3.12"
 
     steps:
       - uses: actions/checkout@v4
