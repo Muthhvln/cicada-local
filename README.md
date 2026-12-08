@@ -47,10 +47,13 @@ run in real time on a 16 GB laptop; CUDA is used automatically when present.
 
 ## Quick start
 
+Run everything **from the repository root**.
+
 ```bash
 git clone https://github.com/your-org/cicada-local
 cd cicada-local
 ./scripts/bootstrap.sh            # venv + deps + Silero + checks
+source .venv/bin/activate         # bootstrap only activates its own process
 
 ollama pull qwen2.5:3b            # optional: local summaries (install Ollama first)
 
@@ -60,6 +63,17 @@ cicada record --title "Standup"   # live system audio; Ctrl-C to stop
 cicada hud                        # floating live-caption overlay
 cicada search budget              # full-text search across every meeting
 ```
+
+Don't want to activate? Every command also works through the wrapper:
+
+```bash
+./bin/cicada doctor
+./bin/cicada hud
+```
+
+`meeting.wav` is *your* recording — any format ffmpeg/libsndfile can read. To try the
+pipeline immediately, use the public-domain sample:
+`cicada transcribe /tmp/opencode/jfk.wav` (or any speech file you have).
 
 With Nix, `nix develop` provides Python, ffmpeg and Ollama in one shell.
 

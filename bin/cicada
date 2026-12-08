@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Run Cicada from the repo without activating the venv:
+#   ./bin/cicada doctor
+#   ./bin/cicada hud
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VENV="$ROOT/.venv"
+
+if [ ! -x "$VENV/bin/cicada" ]; then
+  echo "Cicada is not installed yet. Run: ./scripts/bootstrap.sh" >&2
+  exit 1
+fi
+
+# NixOS: the bootstrap writes the loader path for pip wheels here.
+if [ -f "$VENV/cicada-env.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$VENV/cicada-env.sh"
+fi
+
+exec "$VENV/bin/cicada" "$@"
