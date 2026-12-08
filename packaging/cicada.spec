@@ -8,7 +8,11 @@ on first run, keeping the artifact small and the license story clean.
     python scripts/build.py            # -> dist/cicada(.exe)
 """
 
+import os
+
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
+
+ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 
 hiddenimports = []
 for package in ("faster_whisper", "ctranslate2", "onnxruntime", "soundcard", "soundfile"):
@@ -16,6 +20,7 @@ for package in ("faster_whisper", "ctranslate2", "onnxruntime", "soundcard", "so
 hiddenimports += [
     "cicada.ui.hud",
     "cicada.ui.app",
+    "cicada.ui.desktop",
     "cicada.diarize",
     "cicada.export",
     "cicada.doctor",
@@ -26,10 +31,10 @@ for package in ("onnxruntime", "ctranslate2"):
     binaries += collect_dynamic_libs(package)
 
 a = Analysis(
-    ["cicada/__main__.py"],
+    [os.path.join(ROOT, "cicada", "__main__.py")],
     pathex=[],
     binaries=binaries,
-    datas=[],
+    datas=[(os.path.join(ROOT, "cicada", "ui", "icon.svg"), "cicada/ui")],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},

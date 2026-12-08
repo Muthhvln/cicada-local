@@ -79,6 +79,28 @@ Don't want to activate? Every command also works through the wrapper:
 `meeting.wav` is *your* recording — any format ffmpeg/libsndfile can read (wav, mp3,
 m4a, flac, ogg, mp4, mkv, …).
 
+## Desktop app (no commands)
+
+Install once, then use it from your application menu:
+
+```bash
+./scripts/install-desktop.sh
+```
+
+That creates a `Cicada Local` launcher, an icon, and a `cicada` command on your
+`PATH`. From the app you can:
+
+- **Record live captions** — opens the floating overlay (system audio or mic)
+- **Import file…** — transcribe any audio/video without touching a terminal
+- **Browse & search** every stored meeting
+- **Read notes** (summary and translation) next to the transcript
+- **Export** to Markdown, SRT or JSON
+- **Settings** — model, language, translation target, Ollama, overlay, database
+
+![Cicada Local desktop app](docs/app.png)
+
+You can also launch it with `cicada app` (or `./bin/cicada app` from a checkout).
+
 ## Try the demo
 
 One command downloads a public-domain speech clip, transcribes it, searches the
@@ -97,6 +119,7 @@ With Nix, `nix develop` provides Python, ffmpeg and Ollama in one shell.
 
 | Command | Purpose |
 | --- | --- |
+| `cicada app` | Open the desktop application |
 | `cicada setup` | Download Silero (and optionally Whisper), check the environment |
 | `cicada doctor` | Explain what is missing and whether it is critical |
 | `cicada transcribe FILE` | Offline decode → segment → transcribe → summarise |

@@ -1,7 +1,9 @@
-.PHONY: help install dev test test-real lint hud demo build clean
+.PHONY: help install dev test test-real lint hud app install-desktop demo build clean
 
 help:
 	@echo "make install   - editable install with HUD"
+	@echo "make app       - open the desktop application"
+	@echo "make install-desktop - add an app-menu launcher and icon"
 	@echo "make test      - unit test suite (no network)"
 	@echo "make test-real - real Silero + Whisper run (needs CICADA_TEST_AUDIO)"
 	@echo "make lint      - ruff"
@@ -26,6 +28,12 @@ lint:
 
 hud:
 	cicada hud
+
+app:
+	cicada app
+
+install-desktop:
+	./scripts/install-desktop.sh
 
 demo:
 	./scripts/demo.sh

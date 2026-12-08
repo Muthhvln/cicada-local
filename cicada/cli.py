@@ -1,5 +1,6 @@
 """Command-line entry point.
 
+    cicada app                           # desktop application (click-to-run)
     cicada setup                         # fetch models, check everything
     cicada doctor                        # explain environment problems
     cicada transcribe meeting.wav        # offline file -> transcript + notes
@@ -73,6 +74,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--format", default="md", choices=["md", "markdown", "srt", "json"])
     p_export.add_argument("--out", type=Path, help="output path (default: <data>/exports/)")
 
+    sub.add_parser("app", help="open the desktop application")
     sub.add_parser("languages", help="list supported language codes")
     sub.add_parser("devices", help="list audio capture devices")
     sub.add_parser("doctor", help="check the local environment")
@@ -248,6 +250,17 @@ def _cmd_export(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def _cmd_app(_args: argparse.Namespace, cfg: Config) -> int:
+    from .ui import available
+
+    if not available():
+        print("the desktop app needs PySide6: pip install 'cicada-local[ui]'", file=sys.stderr)
+        return 1
+    from .ui.desktop import run_app
+
+    return run_app(cfg)
+
+
 def _cmd_languages(_args: argparse.Namespace, _cfg: Config) -> int:
     from .languages import format_table
 
@@ -357,6 +370,7 @@ def main(argv: list[str] | None = None) -> int:
         "meetings": _cmd_meetings,
         "show": _cmd_show,
         "export": _cmd_export,
+        "app": _cmd_app,
         "languages": _cmd_languages,
         "devices": _cmd_devices,
         "doctor": _cmd_doctor,

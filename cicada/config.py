@@ -131,6 +131,23 @@ class Config:
             return Path(self.vad.model_path).expanduser()
         return default_model_dir() / "silero_vad.onnx"
 
+    # -- saving -------------------------------------------------------------
+    def save(self, path: str | Path | None = None) -> Path:
+        """Write the current configuration as TOML (used by the desktop app)."""
+        target = Path(path) if path else default_data_dir() / "cicada.toml"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        lines = ["# Written by the Cicada desktop app. Edit freely.\n"]
+        for section_field in fields(self):
+            section = getattr(self, section_field.name)
+            if not is_dataclass(section):
+                continue
+            lines.append(f"[{section_field.name}]\n")
+            for item in fields(section):
+                lines.append(f"{item.name} = {_toml_value(getattr(section, item.name))}\n")
+            lines.append("\n")
+        target.write_text("".join(lines), encoding="utf-8")
+        return target
+
     # -- loading ------------------------------------------------------------
     @classmethod
     def load(cls, path: str | Path | None = None) -> Config:
@@ -158,6 +175,17 @@ class Config:
         cfg.audio.device = cfg.audio.device or None
         cfg.llm.translate_to = cfg.llm.translate_to or None
         return cfg
+
+
+def _toml_value(value: Any) -> str:
+    if value is None:
+        return '""'
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    escaped = str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    return f'"{escaped}"'
 
 
 def _apply(cfg: Config, data: dict[str, Any]) -> Config:

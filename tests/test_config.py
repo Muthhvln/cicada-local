@@ -45,6 +45,23 @@ def test_empty_language_means_autodetect(tmp_path):
     assert cfg.llm.translate_to is None
 
 
+def test_save_roundtrip(tmp_path):
+    cfg = Config()
+    cfg.stt.model = "small"
+    cfg.stt.language = "hi"
+    cfg.llm.translate_to = "English"
+    cfg.ui.opacity = 0.5
+    cfg.diarize.enabled = True
+    path = cfg.save(tmp_path / "cicada.toml")
+
+    loaded = Config.load(path)
+    assert loaded.stt.model == "small"
+    assert loaded.stt.language == "hi"
+    assert loaded.llm.translate_to == "English"
+    assert loaded.ui.opacity == 0.5
+    assert loaded.diarize.enabled is True
+
+
 def test_env_overrides(tmp_path, monkeypatch):
     monkeypatch.setenv("CICADA_LLM_BASE_URL", "https://openrouter.ai/api/v1")
     monkeypatch.setenv("CICADA_LLM_API_KEY", "sk-test")
