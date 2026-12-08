@@ -43,8 +43,8 @@ build = ["pyinstaller>=6.6"]
 cicada = "cicada.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/your-org/cicada-local"
-Issues = "https://github.com/your-org/cicada-local/issues"
+Homepage = "https://github.com/Muthhvln/cicada-local"
+Issues = "https://github.com/Muthhvln/cicada-local/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["cicada"]

@@ -1,5 +1,8 @@
 # Cicada Local
 
+[![CI](https://github.com/Muthhvln/cicada-local/actions/workflows/ci.yml/badge.svg)](https://github.com/Muthhvln/cicada-local/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 **Local-first meeting transcription, live captions, translation and notes — free, offline, open source.**
 
 Cicada Local is an independent, fully open-source take on the "meeting recorder that
