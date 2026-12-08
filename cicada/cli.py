@@ -90,15 +90,28 @@ def _config(args: argparse.Namespace) -> Config:
 def _cmd_transcribe(args: argparse.Namespace, cfg: Config) -> int:
     from .pipeline import make_pipeline
 
+    path = args.file.expanduser()
+    if not path.is_file():
+        print(f"error: file not found: {path}", file=sys.stderr)
+        print(
+            "hint: pass a real audio/video file (wav, mp3, m4a, flac, mp4, mkv, …)",
+            file=sys.stderr,
+        )
+        return 2
+
     with Store(cfg.db_path()) as store:
         pipeline = make_pipeline(cfg, store)
-        print(f"transcribing {args.file} …", file=sys.stderr)
-        result = pipeline.process_file(
-            args.file,
-            title=args.title,
-            summarize=not args.no_summary,
-            translate_to=args.translate,
-        )
+        print(f"transcribing {path} …", file=sys.stderr)
+        try:
+            result = pipeline.process_file(
+                path,
+                title=args.title,
+                summarize=not args.no_summary,
+                translate_to=args.translate,
+            )
+        except (RuntimeError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
     _print_meeting(result["meeting_id"], cfg)
     return 0
 

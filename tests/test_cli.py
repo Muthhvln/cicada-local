@@ -27,6 +27,15 @@ def test_meetings_lists_records(tmp_path, capsys):
     assert "Retro" in capsys.readouterr().out
 
 
+def test_transcribe_missing_file_is_a_clean_error(tmp_path, capsys):
+    missing = tmp_path / "nope.wav"
+    assert main(["--db", str(tmp_path / "x.db"), "transcribe", str(missing)]) == 2
+    err = capsys.readouterr().err
+    assert "file not found" in err
+    assert "hint:" in err
+    assert "Traceback" not in err
+
+
 def test_show_missing_meeting_is_graceful(tmp_path, capsys):
     db = tmp_path / "cli.db"
     assert main(["--db", str(db), "show", "999"]) == 0

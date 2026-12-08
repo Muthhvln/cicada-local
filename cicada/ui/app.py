@@ -104,6 +104,8 @@ def run_hud(
         subtitles.clear()
         window.set_captions([])
         window.setWindowTitle(f"Cicada — error: {message}")
+        # Never leave the user with a frozen overlay: surface the error, then exit.
+        QTimer.singleShot(2500, app.quit)
 
     worker.segment.connect(on_segment)
     worker.failed.connect(on_failed)
