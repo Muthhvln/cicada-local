@@ -26,6 +26,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions use Sem
   exports and settings, with no terminal required.
 - One-shot Linux installer (`scripts/install-desktop.sh`) adding an app-menu
   entry, icon and `cicada` command.
+- Release archives now include a windowed desktop build (`Cicada Local`) next to
+  the console binary (`cicada`).
 
 ### Fixed
 - Qt parsed `#RRGGBBAA` spans as `#AARRGGBB`, tinting HUD text teal.

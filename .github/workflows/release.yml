@@ -44,8 +44,10 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: pytest -q
 
-      - name: Build binary
-        run: python scripts/build.py
+      - name: Build binaries
+        run: |
+          python scripts/build.py
+          python scripts/build.py --app
 
       - name: Package
         shell: bash
@@ -53,8 +55,14 @@ jobs:
           mkdir -p release
           if [ "${{ runner.os }}" = "Windows" ]; then
             cp dist/cicada.exe release/
+            cp "dist/Cicada Local.exe" release/
           else
             cp dist/cicada release/
+            if [ -d "dist/Cicada Local.app" ]; then
+              cp -R "dist/Cicada Local.app" release/
+            else
+              cp "dist/Cicada Local" release/
+            fi
           fi
           cp README.md LICENSE NOTICE release/
           cd release && tar -czf "../${{ matrix.artifact }}.tar.gz" .

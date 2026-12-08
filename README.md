@@ -100,6 +100,8 @@ That creates a `Cicada Local` launcher, an icon, and a `cicada` command on your
 ![Cicada Local desktop app](docs/app.png)
 
 You can also launch it with `cicada app` (or `./bin/cicada app` from a checkout).
+Release archives ship two builds: `cicada` (terminal) and `Cicada Local`
+(double-click; `.exe` on Windows, `.app` on macOS).
 
 ## Try the demo
 

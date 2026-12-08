@@ -9,10 +9,17 @@ on first run, keeping the artifact small and the license story clean.
 """
 
 import os
+import sys
 
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
+
+# ``CICADA_WINDOWED=1`` builds the click-to-run desktop app from app_main.py
+# instead of the console CLI from __main__.py.
+WINDOWED = os.environ.get("CICADA_WINDOWED") == "1"
+ENTRY = os.path.join(ROOT, "cicada", "app_main.py" if WINDOWED else "__main__.py")
+NAME = "Cicada Local" if WINDOWED else "cicada"
 
 hiddenimports = []
 for package in (
@@ -38,7 +45,7 @@ for package in ("onnxruntime", "ctranslate2"):
     binaries += collect_dynamic_libs(package)
 
 a = Analysis(
-    [os.path.join(ROOT, "cicada", "__main__.py")],
+    [ENTRY],
     pathex=[],
     binaries=binaries,
     datas=[(os.path.join(ROOT, "cicada", "ui", "icon.svg"), "cicada/ui")],
@@ -57,15 +64,26 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="cicada",
+    name=NAME,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
-    console=True,
+    console=not WINDOWED,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
 )
+
+if WINDOWED and sys.platform == "darwin":
+    app = BUNDLE(
+        exe,
+        name=NAME + ".app",
+        bundle_identifier="dev.cicada.local",
+        info_plist={
+            "CFBundleDisplayName": NAME,
+            "NSHighResolutionCapable": True,
+        },
+    )

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Build a standalone Cicada binary with PyInstaller.
 
-    python scripts/build.py
+    python scripts/build.py            # console CLI (dist/cicada)
+    python scripts/build.py --app      # windowed desktop app (dist/Cicada Local)
 
-On macOS this produces a POSIX executable in ``dist/``; wrap it in an
-``.app`` with ``--windowed`` if you want a bundle icon. Windows produces
-``dist/cicada.exe``.
+On macOS the ``--app`` build produces a ``.app`` bundle; the CLI build is a
+POSIX executable. Windows produces ``.exe`` files.
 """
 
 from __future__ import annotations
 
+import os
 import platform
 import subprocess
 import sys
@@ -25,6 +26,11 @@ def main() -> int:
         print("PyInstaller is missing: pip install -e '.[ui,build]'", file=sys.stderr)
         return 1
 
+    windowed = "--app" in sys.argv[1:]
+    env = os.environ.copy()
+    if windowed:
+        env["CICADA_WINDOWED"] = "1"
+
     cmd = [
         sys.executable,
         "-m",
@@ -35,17 +41,28 @@ def main() -> int:
         "--distpath",
         str(ROOT / "dist"),
         "--workpath",
-        str(ROOT / "build"),
+        str(ROOT / "build" / ("app" if windowed else "cli")),
     ]
     print("building:", " ".join(cmd))
-    subprocess.run(cmd, check=True, cwd=ROOT)
+    subprocess.run(cmd, check=True, cwd=ROOT, env=env)
 
     suffix = ".exe" if platform.system() == "Windows" else ""
-    artifact = ROOT / "dist" / f"cicada{suffix}"
-    if not artifact.exists():
+    if windowed:
+        candidates = [
+            ROOT / "dist" / f"Cicada Local{suffix}",
+            ROOT / "dist" / "Cicada Local.app",
+        ]
+    else:
+        candidates = [ROOT / "dist" / f"cicada{suffix}"]
+    artifact = next((path for path in candidates if path.exists()), None)
+    if artifact is None:
         print("build finished but artifact was not found", file=sys.stderr)
         return 1
-    size_mb = artifact.stat().st_size / (1024 * 1024)
+    if artifact.is_dir():
+        size = sum(p.stat().st_size for p in artifact.rglob("*") if p.is_file())
+    else:
+        size = artifact.stat().st_size
+    size_mb = size / (1024 * 1024)
     print(f"\n✔ {artifact}  ({size_mb:.1f} MB)")
     return 0
 

@@ -1,4 +1,4 @@
-.PHONY: help install dev test test-real lint hud app install-desktop demo build clean
+.PHONY: help install dev test test-real lint hud app install-desktop demo build build-app clean
 
 help:
 	@echo "make install   - editable install with HUD"
@@ -10,6 +10,7 @@ help:
 	@echo "make hud       - launch the overlay"
 	@echo "make demo      - end-to-end tour with a public-domain clip"
 	@echo "make build     - PyInstaller standalone binary"
+	@echo "make build-app - PyInstaller desktop app (windowed)"
 
 install:
 	python -m pip install -e ".[ui]"
@@ -40,6 +41,9 @@ demo:
 
 build:
 	python scripts/build.py
+
+build-app:
+	python scripts/build.py --app
 
 clean:
 	rm -rf build dist .pytest_cache .ruff_cache **/__pycache__
