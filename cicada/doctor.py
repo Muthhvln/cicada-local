@@ -46,9 +46,21 @@ def _ollama(cfg: Config) -> Check:
         headers = {"Authorization": f"Bearer {cfg.llm.api_key}"}
         with httpx.Client(timeout=2.0) as client:
             resp = client.get(f"{cfg.llm.base_url}/models", headers=headers)
-        if resp.status_code < 400:
-            return Check("LLM endpoint", True, cfg.llm.base_url, critical=False)
-        return Check("LLM endpoint", False, f"HTTP {resp.status_code} (notes disabled)", critical=False)
+        if resp.status_code >= 400:
+            return Check(
+                "LLM endpoint", False, f"HTTP {resp.status_code} (notes disabled)", critical=False
+            )
+        models = [m.get("id", "") for m in resp.json().get("data", [])]
+        want = cfg.llm.model
+        present = any(m == want or m.split(":", 1)[0] == want for m in models)
+        if present:
+            return Check("LLM endpoint", True, f"{cfg.llm.base_url} · {want}", critical=False)
+        return Check(
+            "LLM endpoint",
+            False,
+            f"reachable, but model '{want}' is missing; run `ollama pull {want}`",
+            critical=False,
+        )
     except Exception as exc:  # noqa: BLE001
         return Check("LLM endpoint", False, f"unreachable: {exc} (notes disabled)", critical=False)
 

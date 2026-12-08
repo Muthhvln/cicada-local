@@ -35,7 +35,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_transcribe = sub.add_parser("transcribe", help="transcribe an audio/video file")
     p_transcribe.add_argument("file", type=Path)
     p_transcribe.add_argument("--title")
-    p_transcribe.add_argument("--language", help="force a Whisper language code, e.g. 'en'")
+    p_transcribe.add_argument("--language", help="force a language: 'hi', 'Hindi', …")
+    p_transcribe.add_argument("--model", help="override the Whisper model (tiny|base|small|medium|large-v3)")
     p_transcribe.add_argument(
         "--translate", metavar="LANG", help="translate captions/notes into LANG (needs the LLM)"
     )
@@ -44,7 +45,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_record = sub.add_parser("record", help="capture live system audio")
     p_record.add_argument("--title", default="Live meeting")
     p_record.add_argument("--duration", type=float, help="stop after N seconds (default: Ctrl-C)")
-    p_record.add_argument("--language", help="force a Whisper language code, e.g. 'en', 'te', 'hi'")
+    p_record.add_argument("--language", help="force a language: 'hi', 'Hindi', …")
+    p_record.add_argument("--model", help="override the Whisper model (tiny|base|small|medium|large-v3)")
     p_record.add_argument("--translate", metavar="LANG", help="translate captions/notes into LANG")
     p_record.add_argument("--no-summary", action="store_true")
     p_record.add_argument("--mic", action="store_true", help="use the microphone instead of loopback")
@@ -52,7 +54,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_hud = sub.add_parser("hud", help="floating live-caption overlay")
     p_hud.add_argument("--title", default="Live meeting")
     p_hud.add_argument("--duration", type=float, help="close after N seconds")
-    p_hud.add_argument("--language", help="force a Whisper language code, e.g. 'en', 'te', 'hi'")
+    p_hud.add_argument("--language", help="force a language: 'hi', 'Hindi', …")
+    p_hud.add_argument("--model", help="override the Whisper model (tiny|base|small|medium|large-v3)")
     p_hud.add_argument("--translate", metavar="LANG", help="show captions translated into LANG")
     p_hud.add_argument("--mic", action="store_true", help="use the microphone instead of loopback")
 
@@ -70,6 +73,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--format", default="md", choices=["md", "markdown", "srt", "json"])
     p_export.add_argument("--out", type=Path, help="output path (default: <data>/exports/)")
 
+    sub.add_parser("languages", help="list supported language codes")
     sub.add_parser("devices", help="list audio capture devices")
     sub.add_parser("doctor", help="check the local environment")
 
@@ -91,14 +95,28 @@ def _config(args: argparse.Namespace) -> Config:
     return cfg
 
 
+def _apply_capture_options(args: argparse.Namespace, cfg: Config) -> None:
+    """Apply --language/--model/--translate shared by transcribe/record/hud."""
+    from .languages import resolve_code, resolve_name
+
+    if getattr(args, "language", None):
+        cfg.stt.language = resolve_code(args.language)
+    if getattr(args, "model", None):
+        cfg.stt.model = args.model
+    if getattr(args, "translate", None):
+        cfg.llm.translate_to = resolve_name(args.translate)
+
+
 # -- commands --------------------------------------------------------------
 def _cmd_transcribe(args: argparse.Namespace, cfg: Config) -> int:
     from .pipeline import make_pipeline
 
-    if args.language:
-        cfg.stt.language = args.language
-    if args.translate:
-        cfg.llm.translate_to = args.translate
+    try:
+        _apply_capture_options(args, cfg)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print("hint: run `cicada languages` to see supported codes", file=sys.stderr)
+        return 2
 
     path = args.file.expanduser()
     if not path.is_file():
@@ -132,10 +150,12 @@ def _cmd_record(args: argparse.Namespace, cfg: Config) -> int:
     from .audio import AudioCapture
     from .pipeline import FramePump, make_pipeline
 
-    if args.language:
-        cfg.stt.language = args.language
-    if args.translate:
-        cfg.llm.translate_to = args.translate
+    try:
+        _apply_capture_options(args, cfg)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print("hint: run `cicada languages` to see supported codes", file=sys.stderr)
+        return 2
 
     with Store(cfg.db_path()) as store:
         pipeline = make_pipeline(cfg, store)
@@ -176,10 +196,12 @@ def _cmd_hud(args: argparse.Namespace, cfg: Config) -> int:
         return 1
     from .ui.app import run_hud
 
-    if args.language:
-        cfg.stt.language = args.language
-    if args.translate:
-        cfg.llm.translate_to = args.translate
+    try:
+        _apply_capture_options(args, cfg)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print("hint: run `cicada languages` to see supported codes", file=sys.stderr)
+        return 2
 
     return run_hud(cfg, title=args.title, mic=args.mic, duration_s=args.duration)
 
@@ -223,6 +245,15 @@ def _cmd_export(args: argparse.Namespace, cfg: Config) -> int:
             print(exc.args[0], file=sys.stderr)
             return 1
     print(path)
+    return 0
+
+
+def _cmd_languages(_args: argparse.Namespace, _cfg: Config) -> int:
+    from .languages import format_table
+
+    print("Whisper transcription languages (use the code or the name):\n")
+    print(format_table())
+    print("\nTranslation targets can be any language name, e.g. --translate English")
     return 0
 
 
@@ -326,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
         "meetings": _cmd_meetings,
         "show": _cmd_show,
         "export": _cmd_export,
+        "languages": _cmd_languages,
         "devices": _cmd_devices,
         "doctor": _cmd_doctor,
         "setup": _cmd_setup,

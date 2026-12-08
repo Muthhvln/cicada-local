@@ -18,6 +18,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions use Sem
 - Real-model integration tests (opt-in) and headless HUD render tests.
 - `--language` on `hud` and `record`, and per-caption live translation
   (`--translate LANG` / `[llm] translate_to`) for any target language.
+- `cicada languages`; language flags accept codes *or* names (`hi` / `Hindi`).
+- `--model` override on `transcribe`, `record` and `hud`.
+- `doctor` now reports whether the configured LLM model is actually pulled.
 
 ### Fixed
 - Qt parsed `#RRGGBBAA` spans as `#AARRGGBB`, tinting HUD text teal.

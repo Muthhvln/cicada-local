@@ -18,6 +18,7 @@ speech_pad_ms = 200
 [stt]
 engine = "faster-whisper"
 model = "base"          # tiny | base | small | medium | large-v3
+                        # use small/medium for non-English speech
 device = "auto"         # auto | cpu | cuda
 compute_type = "auto"   # auto | int8 | float16 | float32
 language = ""           # empty = autodetect; or ISO code: en, hi, te, ta, es, fr…

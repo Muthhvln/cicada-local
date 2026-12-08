@@ -89,6 +89,7 @@ With Nix, `nix develop` provides Python, ffmpeg and Ollama in one shell.
 | `cicada search QUERY` | FTS5 search with highlighted snippets |
 | `cicada meetings` / `show ID` | Browse stored records |
 | `cicada export ID --format srt` | Markdown, SRT or JSON export |
+| `cicada languages` | List all supported language codes |
 | `cicada devices` | Enumerate capture devices |
 
 ## The HUD
@@ -116,17 +117,20 @@ The HUD is a thin view over `SubtitleModel`; the same pipeline drives `record`,
 ## Languages & translation
 
 Whisper auto-detects the spoken language by default. On short or noisy chunks it
-sometimes guesses English; forcing the language is both faster and more accurate:
+sometimes guesses English; forcing the language is both faster and more accurate.
+Codes and names both work:
 
 ```bash
-cicada transcribe meeting.mp3 --language te      # Telugu
+cicada languages                                  # list all 100 codes
+cicada transcribe meeting.mp3 --language te       # Telugu (or --language Telugu)
 cicada hud --language hi                          # Hindi live captions
-cicada record --language es                       # Spanish
+cicada record --language es --model small         # Spanish, better accuracy
 ```
 
-Use ISO codes (`en`, `hi`, `te`, `ta`, `es`, `fr`, `de`, `zh`, `ja`, …). The
-`base` model is multilingual but weak on non-English accents; set
-`model = "small"` or `"medium"` in `cicada.toml` for a large accuracy jump.
+Use codes (`en`, `hi`, `te`, `ta`, `es`, `fr`, `de`, `zh`, `ja`, …) or names.
+The `base` model is multilingual but weak on non-English speech; `--model small`
+or `medium` is a large accuracy jump (Telugu/Hindi become native script instead
+of romanised guesses). Model files download once, on first use.
 
 To *translate* captions into another language, keep Whisper transcribing the source
 language and let the local LLM translate each finished caption:
