@@ -37,7 +37,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[ui,build]"
+          pip install -e ".[ui,build,dev]"
 
       - name: Test before shipping
         env:
