@@ -65,6 +65,12 @@ def test_empty_language_is_autodetect():
     assert t._model.kwargs["language"] is None
 
 
+def test_language_names_are_mapped_to_codes():
+    t = transcriber_with([FakeSegment("ok")])
+    t.transcribe(np.zeros(512, np.float32), language="Hindi")
+    assert t._model.kwargs["language"] == "hi"
+
+
 def test_empty_audio_short_circuits():
     t = transcriber_with([FakeSegment("should not be used")])
     assert t.transcribe(np.zeros(0, np.float32)).text == ""

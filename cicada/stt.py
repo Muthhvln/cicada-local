@@ -15,6 +15,8 @@ from typing import Protocol
 
 import numpy as np
 
+from .languages import resolve_code
+
 log = logging.getLogger(__name__)
 
 
@@ -87,7 +89,11 @@ class FasterWhisperTranscriber:
         return self._model
 
     def transcribe(self, audio: np.ndarray, language: str | None = None) -> Transcription:
-        language = language or None  # "" means autodetect, same as None
+        # Accept names too ("Hindi"), not just codes; "" means autodetect.
+        try:
+            language = resolve_code(language)
+        except ValueError:
+            language = language or None
         if audio.size == 0:
             return Transcription(text="", language=language)
         model = self._load()
