@@ -30,6 +30,20 @@ model = "qwen2.5:3b"
 api_key = "ollama"
 translate_to = ""       # e.g. "English"; empty = no translation
 
+[diarize]
+enabled = false         # beta heuristic speaker labels
+threshold = 0.86
+max_speakers = 6
+min_segment_s = 0.5
+
+[ui]
+max_lines = 3
+line_ttl_s = 6.0
+opacity = 0.82
+font_size = 22
+position = "bottom"     # bottom | top | center
+click_through = false
+
 [store]
 path = ""               # empty = <data dir>/cicada.db
 

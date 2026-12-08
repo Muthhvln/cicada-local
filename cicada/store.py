@@ -11,6 +11,7 @@ segments_fts  -- external-content FTS5 index over segments.text
 from __future__ import annotations
 
 import sqlite3
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -88,7 +89,10 @@ class Store:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(self.path)
+        # The HUD feeds audio from a worker thread; serialise access with a lock
+        # instead of opening a connection per thread.
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(self.path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.execute("PRAGMA journal_mode = WAL")
@@ -110,9 +114,10 @@ class Store:
             raise
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
-    def __enter__(self) -> "Store":
+    def __enter__(self) -> Store:
         return self
 
     def __exit__(self, *_exc) -> None:
@@ -120,30 +125,36 @@ class Store:
 
     # -- meetings -----------------------------------------------------------
     def create_meeting(self, title: str, source: str = "live", started_at: str | None = None) -> int:
-        cur = self._conn.execute(
-            "INSERT INTO meetings (title, source, started_at) VALUES (?, ?, ?)",
-            (title, source, started_at or utcnow()),
-        )
-        self._conn.commit()
-        return int(cur.lastrowid)
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO meetings (title, source, started_at) VALUES (?, ?, ?)",
+                (title, source, started_at or utcnow()),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid)
 
     def end_meeting(self, meeting_id: int, language: str | None = None) -> None:
-        self._conn.execute(
-            "UPDATE meetings SET ended_at = ?, language = COALESCE(?, language) WHERE id = ?",
-            (utcnow(), language, meeting_id),
-        )
-        self._conn.commit()
+        with self._lock:
+            self._conn.execute(
+                "UPDATE meetings SET ended_at = ?, language = COALESCE(?, language) WHERE id = ?",
+                (utcnow(), language, meeting_id),
+            )
+            self._conn.commit()
 
     def get_meeting(self, meeting_id: int) -> dict | None:
-        row = self._conn.execute("SELECT * FROM meetings WHERE id = ?", (meeting_id,)).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM meetings WHERE id = ?", (meeting_id,)
+            ).fetchone()
         return dict(row) if row else None
 
     def list_meetings(self, limit: int = 50) -> list[dict]:
-        rows = self._conn.execute(
-            "SELECT m.*, (SELECT COUNT(*) FROM segments s WHERE s.meeting_id = m.id) AS segment_count "
-            "FROM meetings m ORDER BY m.started_at DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT m.*, (SELECT COUNT(*) FROM segments s WHERE s.meeting_id = m.id) AS segment_count "
+                "FROM meetings m ORDER BY m.started_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
         return [dict(r) for r in rows]
 
     # -- segments -----------------------------------------------------------
@@ -155,17 +166,19 @@ class Store:
         text: str,
         speaker: str | None = None,
     ) -> int:
-        cur = self._conn.execute(
-            "INSERT INTO segments (meeting_id, start_s, end_s, speaker, text) VALUES (?, ?, ?, ?, ?)",
-            (meeting_id, start_s, end_s, speaker, text),
-        )
-        self._conn.commit()
-        return int(cur.lastrowid)
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO segments (meeting_id, start_s, end_s, speaker, text) VALUES (?, ?, ?, ?, ?)",
+                (meeting_id, start_s, end_s, speaker, text),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid)
 
     def segments(self, meeting_id: int) -> list[SegmentRow]:
-        rows = self._conn.execute(
-            "SELECT * FROM segments WHERE meeting_id = ? ORDER BY start_s", (meeting_id,)
-        ).fetchall()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM segments WHERE meeting_id = ? ORDER BY start_s", (meeting_id,)
+            ).fetchall()
         return [
             SegmentRow(r["id"], r["meeting_id"], r["start_s"], r["end_s"], r["speaker"], r["text"])
             for r in rows
@@ -176,18 +189,20 @@ class Store:
 
     # -- notes --------------------------------------------------------------
     def set_note(self, meeting_id: int, kind: str, content: str) -> None:
-        self._conn.execute(
-            "INSERT INTO notes (meeting_id, kind, content, created_at) VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(meeting_id, kind) DO UPDATE SET content = excluded.content, "
-            "created_at = excluded.created_at",
-            (meeting_id, kind, content, utcnow()),
-        )
-        self._conn.commit()
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO notes (meeting_id, kind, content, created_at) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(meeting_id, kind) DO UPDATE SET content = excluded.content, "
+                "created_at = excluded.created_at",
+                (meeting_id, kind, content, utcnow()),
+            )
+            self._conn.commit()
 
     def get_note(self, meeting_id: int, kind: str) -> str | None:
-        row = self._conn.execute(
-            "SELECT content FROM notes WHERE meeting_id = ? AND kind = ?", (meeting_id, kind)
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT content FROM notes WHERE meeting_id = ? AND kind = ?", (meeting_id, kind)
+            ).fetchone()
         return row["content"] if row else None
 
     # -- search -------------------------------------------------------------
@@ -195,19 +210,20 @@ class Store:
         query = query.strip()
         if not query:
             return []
-        rows = self._conn.execute(
-            """
-            SELECT s.*, m.title AS meeting_title,
-                   snippet(segments_fts, 0, '[', ']', '…', 12) AS snippet
-            FROM segments_fts
-            JOIN segments s ON s.id = segments_fts.rowid
-            JOIN meetings m ON m.id = s.meeting_id
-            WHERE segments_fts MATCH ?
-            ORDER BY bm25(segments_fts)
-            LIMIT ?
-            """,
-            (_fts_query(query), limit),
-        ).fetchall()
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT s.*, m.title AS meeting_title,
+                       snippet(segments_fts, 0, '[', ']', '…', 12) AS snippet
+                FROM segments_fts
+                JOIN segments s ON s.id = segments_fts.rowid
+                JOIN meetings m ON m.id = s.meeting_id
+                WHERE segments_fts MATCH ?
+                ORDER BY bm25(segments_fts)
+                LIMIT ?
+                """,
+                (_fts_query(query), limit),
+            ).fetchall()
         return [
             SearchHit(
                 segment=SegmentRow(

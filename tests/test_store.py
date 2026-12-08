@@ -64,6 +64,30 @@ def test_fts_index_follows_updates_and_deletes(store):
     assert store.search("charlie") == []
 
 
+def test_store_is_safe_to_use_from_a_worker_thread(store):
+    # The HUD writes segments from the capture thread while the UI reads.
+    mid = store.create_meeting("Threaded")
+    import threading
+
+    errors = []
+
+    def writer():
+        try:
+            for i in range(25):
+                store.add_segment(mid, i, i + 1, f"segment {i}")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    thread = threading.Thread(target=writer)
+    thread.start()
+    for _ in range(10):
+        store.search("segment")
+        store.list_meetings()
+    thread.join()
+    assert errors == []
+    assert len(store.segments(mid)) == 25
+
+
 def test_search_dedupes_across_meetings(store):
     m1 = store.create_meeting("A")
     m2 = store.create_meeting("B")

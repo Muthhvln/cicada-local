@@ -8,20 +8,36 @@ UI and no platform code, mirroring Cicada's decoupled-core approach.
 
 from __future__ import annotations
 
+import contextlib
 import logging
-from collections.abc import Iterable
+import queue
+import threading
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from .audio import iter_frames, read_audio
 from .config import Config
+from .diarize import Diarizer, NullDiarizer, make_diarizer
 from .llm import LLM, OllamaLLM
 from .store import Store
 from .stt import Transcriber
-from .vad import VADSegmenter, VADFn, make_vad
+from .vad import VADFn, VADSegmenter, make_vad
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class SegmentEvent:
+    """One finished caption; emitted to any front-end (HUD, tray, socket)."""
+
+    text: str
+    start_s: float
+    end_s: float
+    speaker: str | None = None
+    meeting_id: int | None = None
 
 
 class MeetingPipeline:
@@ -33,6 +49,8 @@ class MeetingPipeline:
         llm: LLM | None = None,
         sample_rate: int = 16_000,
         language: str | None = None,
+        diarizer: Diarizer | None = None,
+        on_segment: Callable[[SegmentEvent], None] | None = None,
     ) -> None:
         self.store = store
         self.segmenter = segmenter
@@ -40,12 +58,14 @@ class MeetingPipeline:
         self.llm = llm
         self.sample_rate = sample_rate
         self.language = language
+        self.diarizer: Diarizer = diarizer or NullDiarizer()
+        self.on_segment = on_segment
         self.meeting_id: int | None = None
         self._language_seen: str | None = None
 
     # -- configuration factory ---------------------------------------------
     @classmethod
-    def from_config(cls, config: Config, store: Store | None = None) -> "MeetingPipeline":
+    def from_config(cls, config: Config, store: Store | None = None) -> MeetingPipeline:
         from .stt import make_transcriber
 
         store = store or Store(config.db_path())
@@ -68,7 +88,22 @@ class MeetingPipeline:
         llm = OllamaLLM(
             config.llm.base_url, config.llm.model, config.llm.api_key, config.llm.timeout_s
         ) if config.llm.enabled else None
-        return cls(store, segmenter, transcriber, llm, config.audio.sample_rate, config.stt.language)
+        diarizer = make_diarizer(
+            config.diarize.enabled,
+            threshold=config.diarize.threshold,
+            max_speakers=config.diarize.max_speakers,
+            min_segment_s=config.diarize.min_segment_s,
+            sample_rate=config.audio.sample_rate,
+        )
+        return cls(
+            store,
+            segmenter,
+            transcriber,
+            llm,
+            config.audio.sample_rate,
+            config.stt.language,
+            diarizer=diarizer,
+        )
 
     # -- session lifecycle --------------------------------------------------
     def begin(self, title: str, source: str = "live") -> int:
@@ -98,8 +133,15 @@ class MeetingPipeline:
             self._language_seen = result.language
         if not text:
             return ""
-        self.store.add_segment(meeting_id, start_s, end_s, text)
-        log.debug("[%0.1fs] %s", start_s, text)
+        speaker = self.diarizer.assign(audio)
+        self.store.add_segment(meeting_id, start_s, end_s, text, speaker=speaker)
+        log.debug("[%0.1fs]%s %s", start_s, f" {speaker}:" if speaker else "", text)
+        if self.on_segment is not None:
+            event = SegmentEvent(text, start_s, end_s, speaker, meeting_id)
+            try:
+                self.on_segment(event)
+            except Exception:  # noqa: BLE001 - a broken front-end must not stop capture
+                log.exception("segment callback failed")
         return text
 
     def end(self, summarize: bool = True, translate_to: str | None = None) -> dict:
@@ -132,11 +174,11 @@ class MeetingPipeline:
 
     # -- offline helpers ----------------------------------------------------
     def process_frames(self, frames: Iterable[np.ndarray], title: str, source: str = "file") -> int:
-        self.begin(title, source)
+        meeting_id = self.begin(title, source)
         for frame in frames:
             self.feed(frame)
         self.end(summarize=False)
-        return self.meeting_id or 0
+        return meeting_id
 
     def process_file(
         self,
@@ -152,6 +194,54 @@ class MeetingPipeline:
         for frame in iter_frames(audio, frame_size):
             self.feed(frame)
         return self.end(summarize=summarize, translate_to=translate_to)
+
+
+class FramePump:
+    """Decouple audio capture from transcription.
+
+    ``pipeline.feed`` blocks for the duration of a Whisper call. If the
+    capture loop called it directly, the OS would drop audio while the
+    model works. The pump keeps a bounded backlog on a worker thread:
+    capture stays real-time, and if inference falls behind we drop the
+    oldest frames rather than silently losing the newest speech.
+    """
+
+    _STOP = object()
+
+    def __init__(self, pipeline: MeetingPipeline, max_frames: int = 512) -> None:
+        self.pipeline = pipeline
+        self.dropped = 0
+        self._queue: queue.Queue = queue.Queue(maxsize=max_frames)
+        self._thread = threading.Thread(target=self._run, name="cicada-transcribe", daemon=True)
+        self._thread.start()
+
+    def push(self, frame: np.ndarray) -> None:
+        try:
+            self._queue.put_nowait(frame)
+        except queue.Full:
+            with contextlib.suppress(queue.Empty):  # race with consumer
+                self._queue.get_nowait()
+            with contextlib.suppress(queue.Full):
+                self._queue.put_nowait(frame)
+            self.dropped += 1
+
+    def _run(self) -> None:
+        while True:
+            item = self._queue.get()
+            if item is self._STOP:
+                self._queue.task_done()
+                return
+            try:
+                self.pipeline.feed(item)
+            except Exception:  # noqa: BLE001 - never kill the capture pipeline
+                log.exception("frame processing failed")
+            finally:
+                self._queue.task_done()
+
+    def close(self, timeout: float = 30.0) -> None:
+        """Drain remaining frames, then stop the worker."""
+        self._queue.put(self._STOP)
+        self._thread.join(timeout=timeout)
 
 
 def make_pipeline(config: Config, store: Store | None = None) -> MeetingPipeline:

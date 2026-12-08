@@ -85,6 +85,24 @@ class LLMConfig:
 
 
 @dataclass
+class DiarizeConfig:
+    enabled: bool = False  # beta heuristic; opt-in
+    threshold: float = 0.86
+    max_speakers: int = 6
+    min_segment_s: float = 0.5
+
+
+@dataclass
+class UIConfig:
+    max_lines: int = 3
+    line_ttl_s: float = 6.0
+    opacity: float = 0.82
+    font_size: int = 22
+    position: str = "bottom"  # bottom | top | center
+    click_through: bool = False
+
+
+@dataclass
 class StoreConfig:
     path: str | None = None  # defaults to <data_dir>/cicada.db
 
@@ -95,6 +113,8 @@ class Config:
     vad: VADConfig = field(default_factory=VADConfig)
     stt: STTConfig = field(default_factory=STTConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
+    diarize: DiarizeConfig = field(default_factory=DiarizeConfig)
+    ui: UIConfig = field(default_factory=UIConfig)
     store: StoreConfig = field(default_factory=StoreConfig)
 
     # -- resolution helpers -------------------------------------------------
@@ -108,7 +128,7 @@ class Config:
 
     # -- loading ------------------------------------------------------------
     @classmethod
-    def load(cls, path: str | Path | None = None) -> "Config":
+    def load(cls, path: str | Path | None = None) -> Config:
         """Load ``cicada.toml`` if present, then apply env overrides."""
         cfg = cls()
         candidates = [Path(path)] if path else [Path.cwd() / "cicada.toml", default_data_dir() / "cicada.toml"]

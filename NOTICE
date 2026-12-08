@@ -9,6 +9,7 @@ with this repository:
   - faster-whisper — MIT — https://github.com/SYSTRAN/faster-whisper
   - Whisper model weights — MIT — https://github.com/openai/whisper
   - Qwen2.5 model weights — Apache-2.0 — https://huggingface.co/Qwen
+  - Qt 6 / PySide6 (optional HUD) — LGPL-3.0 — https://www.qt.io/qt-for-python
 
 Cicada Local is an independent implementation. If you copy code from the
 upstream "Cicada" project (Apache-2.0), retain its copyright notice here and

@@ -1,6 +1,6 @@
 # Cicada Local
 
-**Local-first meeting transcription, translation and notes — free, offline, and open source.**
+**Local-first meeting transcription, live captions, translation and notes — free, offline, open source.**
 
 Cicada Local is an independent, fully open-source take on the "meeting recorder that
 writes your notes" idea. Where cloud-first apps require paid API keys for every
@@ -15,10 +15,13 @@ No accounts, no per-minute billing, no audio leaving your laptop. Cloud provider
 │ Audio      │──▶│ Silero    │──▶│ faster-whisper │──▶│ Ollama       │──▶│ SQLite+FTS5  │
 │ (loopback) │   │ VAD       │   │ STT (int8/fp16)│   │ qwen2.5:3b   │   │ records      │
 └────────────┘   └───────────┘   └────────────────┘   └──────────────┘   └──────────────┘
+                                                    └──▶ optional speaker clustering
 ```
 
 Every box is an adapter behind a small interface, so swapping in a cloud model is a
 config change, not a rewrite.
+
+![Cicada live subtitle HUD](docs/hud.png)
 
 ## Why it's free
 
@@ -28,47 +31,88 @@ config change, not a rewrite.
 | Voice detection | Silero VAD v5 (ONNX) | MIT |
 | Speech-to-text | `faster-whisper` (CTranslate2) | MIT |
 | Notes & translation | Ollama + Qwen2.5 3B | MIT / Apache-2.0 |
+| Speaker labels | built-in MFCC clustering (numpy) | Apache-2.0 |
+| HUD | PySide6 / Qt 6 | LGPL-3 |
 | Storage & search | SQLite + FTS5 | Public domain |
 
 You pay in CPU/GPU and RAM instead of dollars. The defaults (`base` Whisper + `qwen2.5:3b`)
-are sized to run in real time on a 16 GB laptop, GPU optional.
+run in real time on a 16 GB laptop; CUDA is used automatically when present.
 
 ## Requirements
 
-- **Python 3.11 or 3.12** (3.13/3.14 do not have `onnxruntime` wheels yet).
+- **Python 3.10–3.14** (wheels confirmed on 3.14).
 - ~2 GB disk for models (Whisper `base` ≈ 150 MB, Qwen2.5 3B ≈ 2 GB).
 - Any CPU; an NVIDIA GPU with CUDA is used automatically if present.
-- Linux: PipeWire/PulseAudio; macOS/Windows: no extra setup for playback loopback.
+- Linux: PipeWire/PulseAudio; macOS/Windows: playback loopback works out of the box.
 
 ## Quick start
 
 ```bash
 git clone https://github.com/your-org/cicada-local
 cd cicada-local
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -e .
+./scripts/bootstrap.sh            # venv + deps + Silero + checks
 
-cicada models                 # downloads Silero VAD, prints Ollama instructions
-ollama pull qwen2.5:3b        # local notes model (install Ollama first)
+ollama pull qwen2.5:3b            # optional: local summaries (install Ollama first)
 
-cicada devices                # list loopback + microphone devices
-cicada transcribe meeting.wav # -> transcript, searchable record, summary
+cicada doctor                     # verify every layer
+cicada transcribe meeting.wav     # offline file -> transcript + notes
 cicada record --title "Standup"   # live system audio; Ctrl-C to stop
-cicada search budget          # full-text search across every meeting
+cicada hud                        # floating live-caption overlay
+cicada search budget              # full-text search across every meeting
 ```
 
-With Nix, `nix develop` gives you Python 3.11, ffmpeg and Ollama in one shell.
+With Nix, `nix develop` provides Python, ffmpeg and Ollama in one shell.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
+| `cicada setup` | Download Silero (and optionally Whisper), check the environment |
+| `cicada doctor` | Explain what is missing and whether it is critical |
 | `cicada transcribe FILE` | Offline decode → segment → transcribe → summarise |
 | `cicada record` | Live capture (system loopback by default, `--mic` for mic) |
+| `cicada hud` | Frameless always-on-top captions; double-click toggles click-through |
 | `cicada search QUERY` | FTS5 search with highlighted snippets |
 | `cicada meetings` / `show ID` | Browse stored records |
+| `cicada export ID --format srt` | Markdown, SRT or JSON export |
 | `cicada devices` | Enumerate capture devices |
-| `cicada models` | Fetch VAD weights / print model setup |
+
+## The HUD
+
+`cicada hud` runs a translucent overlay above your call. It shows the last few
+captions, colours speakers, and never steals focus. Double-click the panel to toggle
+**click-through** (mouse events pass to the app underneath); drag to move it; `Esc`/closing
+ends the meeting and writes notes.
+
+Tune it in `cicada.toml`:
+
+```toml
+[ui]
+max_lines = 3
+line_ttl_s = 6.0
+opacity = 0.82
+font_size = 22
+position = "bottom"   # bottom | top | center
+click_through = false
+```
+
+The HUD is a thin view over `SubtitleModel`; the same pipeline drives `record`,
+`transcribe`, or any future tray/socket front-end.
+
+## Speaker labels (beta)
+
+Local diarization is opt-in because it is a heuristic, not a neural pipeline:
+
+```toml
+[diarize]
+enabled = true
+threshold = 0.86
+max_speakers = 6
+```
+
+It computes MFCC statistics per speech segment and clusters them online with cosine
+similarity. It separates two or three distinct voices well, and never runs unless asked,
+so default transcripts stay untouched.
 
 ## Configuration
 
@@ -101,18 +145,21 @@ api_key = "sk-..."
 
 ```
 cicada/
-  audio.py     file decode, resampling, live loopback/mic capture
-  vad.py       Silero VAD + energy fallback + streaming segmenter
-  stt.py       faster-whisper adapter (auto CPU/CUDA)
-  llm.py       Ollama / OpenAI-compatible client (notes, translation)
-  store.py     SQLite schema, FTS5 index, search
-  pipeline.py  frames → segments → transcript → notes (UI-agnostic core)
-  cli.py       command-line front-end
+  audio.py      file decode, resampling, live loopback/mic capture
+  vad.py        Silero VAD + energy fallback + streaming segmenter
+  stt.py        faster-whisper adapter (auto CPU/CUDA)
+  diarize.py    MFCC speaker clustering (optional)
+  llm.py        Ollama / OpenAI-compatible client (notes, translation)
+  store.py      SQLite schema, FTS5 index, search
+  pipeline.py   frames → segments → transcript → notes (UI-agnostic core)
+  export.py     Markdown / SRT / JSON
+  doctor.py     environment diagnostics
+  cli.py        command-line front-end
+  ui/           PySide6 HUD (optional, LGPL)
 ```
 
-The core is deliberately headless and platform-free, mirroring Cicada's decoupled
-meeting engines. A GTK/PySide HUD, a tray app, or a server endpoint can all drive
-`MeetingPipeline` without touching audio or storage code.
+`MeetingPipeline` emits `SegmentEvent`s through an `on_segment` callback, which is how the
+HUD stays decoupled: the core never imports Qt.
 
 ### Design notes
 
@@ -122,28 +169,48 @@ meeting engines. A GTK/PySide HUD, a tray app, or a server endpoint can all driv
   chunk independent, which is what makes real-time subtitles stable.
 - **FTS5 with external content** means one source of truth for text plus instant search.
 - **No model weights in git** — they are fetched on demand and ignored.
+- **Notes are best-effort**: a missing Ollama never blocks a meeting from being saved.
+
+## Packaging
+
+```bash
+pip install -e ".[ui,build]"
+python scripts/build.py          # -> dist/cicada (or dist/cicada.exe)
+```
+
+The PyInstaller bundle includes the engines and the Qt HUD but **not** model weights;
+first run downloads Silero and Whisper into the user data dir. Tagging `v*` triggers
+`.github/workflows/release.yml`, which tests and publishes Linux, macOS and Windows
+archives.
 
 ## Development
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[ui,dev,build]"
 ruff check .
 pytest
 ```
 
-The test suite needs only `numpy` + `pytest`: heavy dependencies are imported lazily,
-and the pipeline is tested with deterministic fakes (`EnergyVAD`, `EchoTranscriber`).
+The default suite is offline and fast: heavy dependencies are imported lazily and the
+pipeline is tested with deterministic fakes. Real-model checks are opt-in:
 
-## Roadmap
+```bash
+CICADA_INTEGRATION=1 CICADA_TEST_AUDIO=/path/to/speech.wav \
+  pytest tests/test_integration_real.py -v
+```
 
-- [x] Headless pipeline, CLI, SQLite/FTS5 search
-- [x] Silero VAD + energy fallback, streaming segmenter
-- [x] Ollama summaries and translation
-- [ ] Floating subtitle HUD (PySide6, LGPL) with click-through mode
-- [ ] Speaker diarization (local embedding clustering)
-- [ ] Tray app + first-run model downloader
-- [ ] Optional stateless sharing endpoint (Cloudflare Worker + D1)
-- [ ] Signed release bundles for Linux / macOS / Windows via GitHub Actions
+UI tests run with `QT_QPA_PLATFORM=offscreen` and skip automatically if Qt cannot load.
+
+## Troubleshooting
+
+- Run `cicada doctor` first. It separates critical problems (missing VAD/STT) from
+  optional ones (no Ollama, no GPU) and prints the model directory.
+- **No audio device / loopback missing (Linux):** install `libpulse`; PipeWire's
+  PulseAudio compatibility provides loopback. Then `cicada devices`.
+- **Notes empty:** Ollama isn't running. `ollama serve`, then `ollama pull qwen2.5:3b`.
+- **NixOS:** pip wheels need system libraries on the loader path; use the provided
+  `flake.nix` dev shell rather than the bare system Python.
+- **HUD import error on a headless box:** expected; the CLI and `record` still work.
 
 ## Privacy
 
@@ -153,4 +220,5 @@ configuration are the first-run model downloads. Your database lives at
 
 ## License
 
-Apache-2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+Apache-2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). PySide6 is LGPL-3 and is
+an optional, dynamically linked front-end.

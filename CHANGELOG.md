@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to Cicada Local are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/); versions use SemVer.
+
+## [0.2.0] — 2026-12-08
+
+### Added
+- PySide6 floating subtitle HUD (`cicada hud`): translucent, always-on-top,
+  draggable, double-click click-through, auto-sizing, speaker colours.
+- Optional local speaker diarization (MFCC + online cosine clustering), opt-in.
+- `cicada doctor` environment diagnostics with critical vs. optional failures.
+- `cicada setup` first-run model downloader (Silero + Whisper prefetch).
+- Export to Markdown, SRT and JSON (`cicada export`).
+- Non-blocking `FramePump` so transcription never drops captured audio.
+- PyInstaller spec, `scripts/build.py`, and tag-driven release workflow for
+  Linux/macOS/Windows.
+- Real-model integration tests (opt-in) and headless HUD render tests.
+
+### Fixed
+- Qt parsed `#RRGGBBAA` spans as `#AARRGGBB`, tinting HUD text teal.
+- HUD wrote to SQLite from the capture thread (now a serialized connection).
+- `show --db` read the default database instead of the override.
+- `process_frames` returned `0` after ending the meeting.
+- Energy VAD classified digital silence as speech after its noise floor collapsed.
+- Requirements were capped below Python 3.13 despite working wheels.
+
+## [0.1.0] — 2026-12-08
+
+### Added
+- Headless pipeline: Silero VAD → faster-whisper → SQLite FTS5 → Ollama notes.
+- CLI: `transcribe`, `record`, `search`, `meetings`, `show`, `devices`, `models`.
+- Apache-2.0 license, NOTICE, docs, Nix dev shell and CI matrix.

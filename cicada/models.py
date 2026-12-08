@@ -18,6 +18,24 @@ SILERO_URL = (
 )
 
 
+def prefetch_whisper(
+    model: str,
+    download_root: str | Path | None = None,
+    device: str = "cpu",
+    compute_type: str = "int8",
+) -> str:
+    """Trigger the faster-whisper download now rather than mid-meeting."""
+    from faster_whisper import WhisperModel
+
+    WhisperModel(model, device=device, compute_type=compute_type, download_root=download_root)
+    return model
+
+
+def silero_ready(path: str | Path) -> bool:
+    p = Path(path)
+    return p.is_file() and p.stat().st_size > 0
+
+
 def download_silero(target_dir: str | Path) -> Path:
     """Download the Silero VAD v5 ONNX model if it is not present."""
     target_dir = Path(target_dir)

@@ -16,23 +16,43 @@ Thanks for helping make local-first meeting notes better.
 ## Setting up
 
 ```bash
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
-# heavier optional pieces, only if you need them:
-pip install -e ".[ui]"
+pip install -e ".[ui,dev,build]"
 ```
 
-Python 3.11 or 3.12 is required — `onnxruntime` has no 3.13+ wheels yet.
+Python 3.10–3.14 are supported (wheels confirmed on 3.14).
 
 ## Before opening a PR
 
 ```bash
 ruff check .
-pytest
+QT_QPA_PLATFORM=offscreen pytest
 ```
 
-Both run in CI on Linux, macOS and Windows. Keep PRs focused; one logical change each.
+Both run in CI on Linux, macOS and Windows. The HUD tests need `QT_QPA_PLATFORM=offscreen`
+headless; they skip automatically when Qt's system libraries are unavailable.
+
+Real-model checks are opt-in so CI stays offline:
+
+```bash
+CICADA_INTEGRATION=1 CICADA_TEST_AUDIO=/path/to/speech.wav \
+  pytest tests/test_integration_real.py -v
+```
+
+## Where to add things
+
+| Layer | File | Protocol / factory |
+| --- | --- | --- |
+| Audio input | `cicada/audio.py` | `read_audio`, `AudioCapture` |
+| Voice detection | `cicada/vad.py` | `VADFn`, `make_vad` |
+| Speech-to-text | `cicada/stt.py` | `Transcriber`, `make_transcriber` |
+| Notes / translation | `cicada/llm.py` | `LLM`, `OllamaLLM` |
+| Speaker labels | `cicada/diarize.py` | `Diarizer`, `make_diarizer` |
+| Front-ends | `cicada/ui/`, `cicada/cli.py` | consume `SegmentEvent` |
+
+Add a backend by implementing the protocol and registering it in the matching factory —
+the core should not need edits.
 
 ## Reporting bugs
 
@@ -45,12 +65,6 @@ Include:
   (this isolates audio vs. model issues)
 
 Never paste API keys or raw meeting audio into an issue.
-
-## Adding a backend
-
-Implement one of the protocols in `cicada/stt.py`, `cicada/llm.py` or `cicada/vad.py`,
-register it in the matching `make_*` factory, and add a test using a fake transport.
-That is the whole surface area — no core edits required.
 
 ## Commit style
 

@@ -3,7 +3,6 @@ import pytest
 
 from cicada.vad import EnergyVAD, VADSegmenter
 
-
 SR = 16_000
 FRAME = 512
 

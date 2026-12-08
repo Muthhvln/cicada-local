@@ -144,7 +144,7 @@ class AudioCapture:
             raise RuntimeError("no default audio input device available")
         return mic
 
-    def __enter__(self) -> "AudioCapture":
+    def __enter__(self) -> AudioCapture:
         self._mic = self._pick_microphone()
         # soundcard handles device-side resampling to our rate.
         self._recorder = self._mic.recorder(samplerate=self.sample_rate, channels=1, blocksize=self.frame_size)
