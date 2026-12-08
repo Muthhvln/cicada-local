@@ -8,6 +8,21 @@ from cicada.store import Store
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def test_windowed_entry_forwards_helper_commands(monkeypatch):
+    import cicada.app_main as app_main
+
+    calls = []
+
+    def fake_main(argv=None):
+        calls.append(argv)
+        return 7
+
+    monkeypatch.setattr(sys, "argv", ["Cicada Local", "hud", "--title", "x"])
+    monkeypatch.setattr("cicada.cli.main", fake_main)
+    assert app_main.main() == 7
+    assert calls == [None]
+
+
 def test_entry_point_works_as_a_script():
     """PyInstaller executes __main__.py as a top-level script (no package)."""
     proc = subprocess.run(
