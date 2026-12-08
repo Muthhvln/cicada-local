@@ -50,12 +50,14 @@ run in real time on a 16 GB laptop; CUDA is used automatically when present.
 Run everything **from the repository root**.
 
 ```bash
-git clone https://github.com/your-org/cicada-local
+git clone https://github.com/Muthhvln/cicada-local
 cd cicada-local
 ./scripts/bootstrap.sh            # venv + deps + Silero + checks
 source .venv/bin/activate         # bootstrap only activates its own process
 
-ollama pull qwen2.5:3b            # optional: local summaries (install Ollama first)
+./scripts/ollama.sh               # optional: local summaries/translation (Ctrl-C later)
+# in a second terminal:
+ollama pull qwen2.5:3b
 
 cicada doctor                     # verify every layer
 cicada transcribe meeting.wav     # offline file -> transcript + notes
@@ -71,9 +73,8 @@ Don't want to activate? Every command also works through the wrapper:
 ./bin/cicada hud
 ```
 
-`meeting.wav` is *your* recording — any format ffmpeg/libsndfile can read. To try the
-pipeline immediately, use the public-domain sample:
-`cicada transcribe /tmp/opencode/jfk.wav` (or any speech file you have).
+`meeting.wav` is *your* recording — any format ffmpeg/libsndfile can read (wav, mp3,
+m4a, flac, ogg, mp4, mkv, …).
 
 With Nix, `nix develop` provides Python, ffmpeg and Ollama in one shell.
 
@@ -264,7 +265,10 @@ UI tests run with `QT_QPA_PLATFORM=offscreen` and skip automatically if Qt canno
   optional ones (no Ollama, no GPU) and prints the model directory.
 - **No audio device / loopback missing (Linux):** install `libpulse`; PipeWire's
   PulseAudio compatibility provides loopback. Then `cicada devices`.
-- **Notes empty:** Ollama isn't running. `ollama serve`, then `ollama pull qwen2.5:3b`.
+- **Notes/translation empty:** Ollama isn't running. `./scripts/ollama.sh`, then
+  `ollama pull qwen2.5:3b`. `cicada doctor` now tells you if the model is missing.
+- **Non-English text is gibberish:** use `--model small` (or `medium`) and force the
+  language, e.g. `cicada transcribe talk.mp3 --model small --language te`.
 - **Whisper invents phrases on music/noise:** low-confidence segments are filtered by
   default. To be stricter, raise `[stt] log_prob_threshold` toward `-0.5`, lower
   `compression_ratio_threshold` to `2.0`, or use `model = "small"`. Pass

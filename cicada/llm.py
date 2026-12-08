@@ -18,7 +18,11 @@ SUMMARY_SYSTEM = (
     "'## Action items' as a checklist with owners when mentioned. Do not invent details."
 )
 
-TRANSLATE_SYSTEM = "You are a professional translator. Output only the translation, no commentary."
+TRANSLATE_SYSTEM = (
+    "You are a professional translator. Translate the user's text faithfully into the "
+    "requested language. Preserve line breaks and names. Never repeat sentences, never "
+    "summarise, and output only the translation with no commentary."
+)
 
 
 class LLM(Protocol):
@@ -47,7 +51,7 @@ class OllamaLLM:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "temperature": 0.2,
+            "temperature": 0.1,
             "stream": False,
         }
         headers = {"Authorization": f"Bearer {self.api_key}"}

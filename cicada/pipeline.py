@@ -62,6 +62,7 @@ class MeetingPipeline:
         # When set, every finished caption is also translated for the UI.
         # The stored transcript stays in the source language.
         self.translated_to = translated_to
+        self._translation_warned = False
         self.diarizer: Diarizer = diarizer or NullDiarizer()
         self.on_segment = on_segment
         self.meeting_id: int | None = None
@@ -173,7 +174,12 @@ class MeetingPipeline:
         try:
             translated = self.llm.translate(text, self.translated_to)
         except Exception as exc:  # noqa: BLE001 - captions must keep flowing
-            log.debug("caption translation failed: %s", exc)
+            if not self._translation_warned:
+                log.warning("translation unavailable (%s); showing source captions", exc)
+                log.warning("start Ollama and `ollama pull qwen2.5:3b` to enable translation")
+                self._translation_warned = True
+            else:
+                log.debug("caption translation failed: %s", exc)
             return text
         return translated.strip() or text
 
