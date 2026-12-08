@@ -103,6 +103,12 @@ You can also launch it with `cicada app` (or `./bin/cicada app` from a checkout)
 Release archives ship two builds: `cicada` (terminal) and `Cicada Local`
 (double-click; `.exe` on Windows, `.app` on macOS).
 
+From a release archive you do not need the installer:
+
+- **Windows** — unzip and double-click `Cicada Local.exe`
+- **macOS** — unzip and open `Cicada Local.app` (right-click → Open the first time)
+- **Linux** — unzip and run `./Cicada Local`, or use `install-desktop.sh` from a checkout
+
 ## Try the demo
 
 One command downloads a public-domain speech clip, transcribes it, searches the

@@ -10,6 +10,16 @@ import multiprocessing
 
 
 def main() -> int:
+    import sys
+
+    # The packaged desktop binary is also used as a helper: the app launches it
+    # with ``hud`` (or another command) to show live captions. Only start the
+    # GUI when no command was given.
+    if len(sys.argv) > 1:
+        from cicada.cli import main as cli_main
+
+        return cli_main()
+
     from cicada.config import Config
     from cicada.ui.desktop import run_app
 
