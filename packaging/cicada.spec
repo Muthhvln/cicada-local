@@ -41,6 +41,8 @@ hiddenimports += [
     "cicada.export",
     "cicada.doctor",
 ]
+if sys.platform.startswith("linux"):
+    hiddenimports.append("zstandard")
 
 binaries = []
 for package in ("onnxruntime", "ctranslate2"):

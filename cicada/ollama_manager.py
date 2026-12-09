@@ -33,10 +33,11 @@ log = logging.getLogger(__name__)
 Progress = Callable[[int, int], None]  # bytes done, total (0 = unknown)
 
 DOWNLOAD_URLS = {
-    "linux": "https://ollama.com/download/ollama-linux-amd64.tgz",
-    "linux-arm64": "https://ollama.com/download/ollama-linux-arm64.tgz",
-    "darwin": "https://ollama.com/download/Ollama-darwin.zip",
-    "windows": "https://ollama.com/download/ollama-windows-amd64.zip",
+    "linux": "https://github.com/ollama/ollama/releases/latest/download/ollama-linux-amd64.tar.zst",
+    "linux-arm64": "https://github.com/ollama/ollama/releases/latest/download/ollama-linux-arm64.tar.zst",
+    "darwin": "https://github.com/ollama/ollama/releases/latest/download/ollama-darwin.tgz",
+    "windows": "https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip",
+    "windows-arm64": "https://github.com/ollama/ollama/releases/latest/download/ollama-windows-arm64.zip",
 }
 
 MAC_APP_BINARIES = (
@@ -54,12 +55,13 @@ def install_dir() -> Path:
 def _platform_key() -> str:
     system = platform.system().lower()
     machine = platform.machine().lower()
+    arm = machine in {"aarch64", "arm64"}
     if system == "linux":
-        return "linux-arm64" if machine in {"aarch64", "arm64"} else "linux"
+        return "linux-arm64" if arm else "linux"
     if system == "darwin":
         return "darwin"
     if system == "windows":
-        return "windows"
+        return "windows-arm64" if arm else "windows"
     raise RuntimeError(f"automatic Ollama install is not supported on {system!r}")
 
 
@@ -200,7 +202,8 @@ def download_ollama(progress: Progress | None = None) -> Path:
     url = DOWNLOAD_URLS[key]
     root = install_dir()
     root.mkdir(parents=True, exist_ok=True)
-    archive = root / ("ollama.zip" if key in {"darwin", "windows"} else "ollama.tgz")
+    suffix = ".zip" if key.startswith("windows") else (".tgz" if key == "darwin" else ".tar.zst")
+    archive = root / f"ollama{suffix}"
 
     log.info("downloading Ollama from %s", url)
     request = urllib.request.Request(url, headers={"User-Agent": "cicada-local"})
@@ -213,10 +216,12 @@ def download_ollama(progress: Progress | None = None) -> Path:
             if progress:
                 progress(done, total)
 
-    if archive.suffix == ".zip":
+    if key.startswith("windows"):
         _safe_extract_zip(archive, root)
-    else:
+    elif key == "darwin":
         _safe_extract_tar(archive, root)
+    else:
+        _safe_extract_tar_zst(archive, root)
     archive.unlink(missing_ok=True)
 
     binary = bundled_binary(root)
@@ -242,6 +247,23 @@ def _safe_extract_tar(archive: Path, target: Path) -> None:
             tar.extractall(target, members=members, filter="data")
         except TypeError:  # Python < 3.12 has no filter=
             tar.extractall(target, members=members)
+
+
+def _safe_extract_tar_zst(archive: Path, target: Path) -> None:
+    import zstandard
+
+    with (
+        archive.open("rb") as fh,
+        zstandard.ZstdDecompressor().stream_reader(fh) as stream,
+        tarfile.open(fileobj=stream, mode="r|") as tar,
+    ):
+        for member in tar:
+            if not _is_within(target, target / member.name):
+                continue
+            try:
+                tar.extract(member, target, filter="data")
+            except TypeError:  # Python < 3.12 has no filter=
+                tar.extract(member, target)
 
 
 def _safe_extract_zip(archive: Path, target: Path) -> None:

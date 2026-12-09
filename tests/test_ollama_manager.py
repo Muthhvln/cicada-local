@@ -2,6 +2,8 @@ import io
 import tarfile
 import zipfile
 
+import pytest
+
 from cicada import ollama_manager as om
 from cicada.config import Config
 
@@ -47,6 +49,22 @@ def test_safe_extract_zip_skips_traversal(tmp_path):
     om._safe_extract_zip(archive, target)
     assert (target / "bin" / "ollama").read_text() == "ok"
     assert not (tmp_path / "escaped.txt").exists()
+
+
+def test_safe_extract_tar_zst(tmp_path):
+    zstandard = pytest.importorskip("zstandard")
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        payload = b"ok"
+        info = tarfile.TarInfo("bin/ollama")
+        info.size = len(payload)
+        tar.addfile(info, io.BytesIO(payload))
+    archive = tmp_path / "ollama.tar.zst"
+    archive.write_bytes(zstandard.ZstdCompressor().compress(buffer.getvalue()))
+    target = tmp_path / "out"
+    target.mkdir()
+    om._safe_extract_tar_zst(archive, target)
+    assert (target / "bin" / "ollama").read_text() == "ok"
 
 
 def test_safe_extract_tar_skips_traversal(tmp_path):
