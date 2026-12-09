@@ -131,14 +131,9 @@ def run_checks(cfg: Config) -> list[Check]:
 
 
 def _whisper_cached(cfg: Config) -> bool:
-    import os
-    from pathlib import Path
+    from .models import whisper_cached
 
-    hub = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
-    needle = cfg.stt.model.replace("/", "--")
-    if not hub.is_dir():
-        return False
-    return any(needle in p.name for p in hub.iterdir())
+    return whisper_cached(cfg.stt.model)
 
 
 def render(checks: list[Check]) -> str:

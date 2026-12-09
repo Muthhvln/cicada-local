@@ -13,7 +13,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, Qt, QThread, Signal
+from PySide6.QtCore import QProcess, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -154,7 +154,16 @@ class SettingsDialog(QDialog):
         self.translate_to = QLineEdit(self.config.llm.translate_to or "")
         self.translate_to.setPlaceholderText("empty = no translation, e.g. English / Hindi")
         form.addRow("Translate into", self.translate_to)
+
+        self.setup_button = QPushButton("Set up Ollama and model automatically…")
+        self.setup_button.clicked.connect(self._run_setup)
+        form.addRow(self.setup_button)
         return page
+
+    def _run_setup(self) -> None:
+        from .setup import SetupDialog
+
+        SetupDialog(self.config, self).exec()
 
     def _overlay_tab(self) -> QWidget:
         page = QWidget()
@@ -249,6 +258,8 @@ class MainWindow(QMainWindow):
         self._build_toolbar()
         self.refresh()
         self.statusBar().showMessage("Ready — local and offline")
+        self._setup_offered = False
+        QTimer.singleShot(600, self.offer_setup)
 
     # -- construction -------------------------------------------------------
     def _build_ui(self) -> None:
@@ -320,6 +331,7 @@ class MainWindow(QMainWindow):
         action("Import file…", self.import_file, "Ctrl+O", "document-open")
         self.export_action = action("Export…", self.export_current, "Ctrl+E", "document-save-as")
         bar.addSeparator()
+        action("Set up models…", self.open_setup, None, "system-software-install")
         action("Refresh", self.refresh, "F5", "view-refresh")
         action("Settings", self.open_settings, "Ctrl+,", "preferences-system")
         self.export_action.setEnabled(False)
@@ -509,6 +521,23 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Export failed", str(exc))
             return
         self.statusBar().showMessage(f"Exported {out}")
+
+    def offer_setup(self) -> None:
+        """Prompt once per launch when models are missing."""
+        if self._setup_offered:
+            return
+        from .setup import setup_needed
+
+        if setup_needed(self.config):
+            self._setup_offered = True
+            self.open_setup()
+
+    def open_setup(self) -> None:
+        from .setup import SetupDialog
+
+        dialog = SetupDialog(self.config, self)
+        dialog.exec()
+        self.statusBar().showMessage("Setup closed — models are kept for next time")
 
     def open_settings(self) -> None:
         old_db = str(self.config.db_path())

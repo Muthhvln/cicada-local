@@ -20,6 +20,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def main() -> int:
+    import contextlib
+
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, ValueError):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         import PyInstaller  # noqa: F401
     except ImportError:

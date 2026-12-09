@@ -342,7 +342,17 @@ def _print_meeting(meeting_id: int, cfg: Config) -> None:
                 print(f"\n=== {kind} ===\n{note}")
 
 
+def _configure_stdio() -> None:
+    """Use UTF-8 for redirected output (Windows defaults to cp1252)."""
+    import contextlib
+
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, ValueError):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _configure_stdio()
     parser = _build_parser()
     args = parser.parse_args(argv)
     logging.basicConfig(level=args.log_level, format="%(levelname)s %(name)s: %(message)s")

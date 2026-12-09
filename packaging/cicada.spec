@@ -35,6 +35,8 @@ hiddenimports += [
     "cicada.ui.hud",
     "cicada.ui.app",
     "cicada.ui.desktop",
+    "cicada.ui.setup",
+    "cicada.ollama_manager",
     "cicada.diarize",
     "cicada.export",
     "cicada.doctor",

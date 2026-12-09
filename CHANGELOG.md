@@ -3,6 +3,23 @@
 All notable changes to Cicada Local are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions use SemVer.
 
+## [0.4.0] — 2026-12-09
+
+### Added
+- **In-app one-click setup** (`Set up models…`) downloads the speech detector,
+  the chosen Whisper model, Ollama and `qwen2.5:3b` with progress — no terminal
+  and no separate Ollama installation. Offered automatically on first launch.
+- Ollama is started and managed by the app (`cicada.ollama_manager`), including
+  detection of existing system installs on Linux, macOS and Windows.
+- Windowed desktop build (`Cicada Local`) shipped next to the terminal binary in
+  releases; `python scripts/build.py --app`.
+
+### Fixed
+- Windows `cp1252` consoles no longer crash on checkmark output (`doctor`,
+  installer and build scripts).
+- macOS CI is advisory when hosted runners are unavailable, so Linux/Windows
+  results still gate the build.
+
 ## [0.3.0] — 2026-12-08
 
 ### Added

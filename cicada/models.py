@@ -36,6 +36,17 @@ def silero_ready(path: str | Path) -> bool:
     return p.is_file() and p.stat().st_size > 0
 
 
+def whisper_cached(model: str) -> bool:
+    """Whether faster-whisper already has the weights in the Hugging Face cache."""
+    import os
+
+    hub = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
+    needle = model.replace("/", "--")
+    if not hub.is_dir():
+        return False
+    return any(needle in p.name for p in hub.iterdir())
+
+
 def download_silero(target_dir: str | Path) -> Path:
     """Download the Silero VAD v5 ONNX model if it is not present."""
     target_dir = Path(target_dir)

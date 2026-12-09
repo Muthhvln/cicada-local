@@ -4,4 +4,4 @@ Everything in this package is designed to run offline with open-source
 components. Cloud providers are opt-in adapters, never defaults.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -6,6 +7,21 @@ from cicada.cli import main
 from cicada.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_cli_survives_a_cp1252_console():
+    """Windows redirects output as cp1252; our checkmarks must not crash."""
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    proc = subprocess.run(
+        [sys.executable, "-m", "cicada", "doctor"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+    )
+    assert "UnicodeEncodeError" not in proc.stderr
+    assert proc.returncode in (0, 1), proc.stderr
 
 
 def test_windowed_entry_forwards_helper_commands(monkeypatch):

@@ -12,6 +12,8 @@ jobs:
   build:
     name: build ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    # A missing hosted macOS runner should not block Linux/Windows assets.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -74,6 +76,7 @@ jobs:
 
   publish:
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

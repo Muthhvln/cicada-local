@@ -95,9 +95,16 @@ That creates a `Cicada Local` launcher, an icon, and a `cicada` command on your
 - **Browse & search** every stored meeting
 - **Read notes** (summary and translation) next to the transcript
 - **Export** to Markdown, SRT or JSON
+- **Set up models…** — one-click download of the speech model, Ollama and the
+  local AI model, with progress. No terminal and **no separate Ollama install**.
 - **Settings** — model, language, translation target, Ollama, overlay, database
 
+On first launch the app offers that one-time setup automatically. Everything is
+downloaded into Cicada's data folder and then runs offline.
+
 ![Cicada Local desktop app](docs/app.png)
+
+![One-click setup inside the app](docs/setup.png)
 
 You can also launch it with `cicada app` (or `./bin/cicada app` from a checkout).
 Release archives ship two builds: `cicada` (terminal) and `Cicada Local`
@@ -196,7 +203,10 @@ enabled = true
 translate_to = "English"
 ```
 
-Translation needs Ollama running (`ollama serve`, `ollama pull qwen2.5:3b`) or any
+Translation needs a local LLM. **In the desktop app you do not install Ollama
+yourself:** open **Set up models…** (or accept the first-launch offer) and Cicada
+downloads Ollama and `qwen2.5:3b` for you. Terminal users can instead run
+`ollama serve` and `ollama pull qwen2.5:3b`, or point `[llm]` at any
 OpenAI-compatible endpoint. If it is unavailable, captions fall back to the
 original language instead of disappearing. The stored transcript always keeps the
 source language; the translated text is saved as a `translation` note at the end.
@@ -311,8 +321,10 @@ UI tests run with `QT_QPA_PLATFORM=offscreen` and skip automatically if Qt canno
   optional ones (no Ollama, no GPU) and prints the model directory.
 - **No audio device / loopback missing (Linux):** install `libpulse`; PipeWire's
   PulseAudio compatibility provides loopback. Then `cicada devices`.
-- **Notes/translation empty:** Ollama isn't running. `./scripts/ollama.sh`, then
-  `ollama pull qwen2.5:3b`. `cicada doctor` now tells you if the model is missing.
+- **Notes/translation empty:** in the desktop app open **Set up models…** — it
+  installs and starts Ollama and pulls the model. Terminal users: run
+  `./scripts/ollama.sh`, then `ollama pull qwen2.5:3b`. `cicada doctor` now tells
+  you if the model is missing.
 - **Non-English text is gibberish:** use `--model small` (or `medium`) and force the
   language, e.g. `cicada transcribe talk.mp3 --model small --language te`. Hindi is
   good with `small`; Telugu/Tamil usually need `medium` or `large-v3`.

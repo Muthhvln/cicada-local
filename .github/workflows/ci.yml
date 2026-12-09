@@ -13,6 +13,8 @@ jobs:
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
+    # Hosted macOS capacity is often exhausted; don't block Linux/Windows on it.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     env:
       QT_QPA_PLATFORM: offscreen
     strategy:
