@@ -418,11 +418,18 @@ class MainWindow(QMainWindow):
         self.transcript.setHtml("".join(parts))
 
         notes = []
-        for kind, label in (("summary", "Summary"), ("translation", "Translation")):
-            content = self.store.get_note(meeting_id, kind)
-            if content:
-                notes.append(f"<h3>{label}</h3><pre style='white-space:pre-wrap'>{html.escape(content)}</pre>")
-        self.notes.setHtml("".join(notes) or "<p><i>No notes yet. Notes are generated when Ollama is available.</i></p>")
+        summary = self.store.get_note(meeting_id, "summary")
+        if summary:
+            notes.append(summary)
+        translation = self.store.get_note(meeting_id, "translation")
+        if translation:
+            notes.append(f"### Translation\n\n{translation}")
+        if notes:
+            self.notes.setMarkdown("\n\n".join(notes))
+        else:
+            self.notes.setHtml(
+                "<p><i>No notes yet. Notes are generated when Ollama is available.</i></p>"
+            )
 
     # -- actions ------------------------------------------------------------
     def _cli_command(self, args: list[str]) -> list[str]:

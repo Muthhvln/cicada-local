@@ -3,6 +3,11 @@
 All notable changes to Cicada Local are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions use SemVer.
 
+## [0.4.1] — 2026-12-09
+
+### Fixed
+- Notes tab renders Markdown headings and bullets instead of raw `##` markers.
+
 ## [0.4.0] — 2026-12-09
 
 ### Added

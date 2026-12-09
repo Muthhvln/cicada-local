@@ -40,6 +40,7 @@ def test_window_lists_and_renders_a_meeting(qapp, meeting):
     assert window.title_label.text() == "Board meeting"
     assert "budget is approved" in window.transcript.toPlainText()
     assert "budget approved" in window.notes.toPlainText()
+    assert "## Summary" not in window.notes.toPlainText()
     assert window.export_action.isEnabled()
     window.close()
 
