@@ -31,6 +31,23 @@ def test_format_caption_prefixes_speaker():
     assert format_caption(caption) == "Speaker 2: hello"
 
 
+def test_push_translated_keeps_source_and_translation():
+    model = SubtitleModel(max_lines=5, line_ttl_s=100)
+    caption = model.push_translated("we shipped the budget", "हमने बजट भेज दिया", now=0)
+    assert caption is not None
+    assert caption.text == "हमने बजट भेज दिया"
+    assert caption.source == "we shipped the budget"
+    assert model.lines(now=0) == ["हमने बजट भेज दिया"]
+
+
+def test_push_without_translation_shows_source_once():
+    model = SubtitleModel(max_lines=5, line_ttl_s=100)
+    caption = model.push_translated("hello", "hello", now=0)
+    assert caption is not None
+    assert caption.source == "hello"
+    assert model.lines(now=0) == ["hello"]
+
+
 def test_clear_empties_buffer():
     model = SubtitleModel()
     model.push("hello", now=0)

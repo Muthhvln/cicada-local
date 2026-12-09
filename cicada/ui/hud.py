@@ -96,20 +96,26 @@ class HudWindow(QWidget):
         for i, caption in enumerate(captions):
             newest = i == len(captions) - 1
             alpha = 1.0 if newest else 0.72
-            color = _blend(_speaker_color(caption.speaker), alpha)
-            weight = "600" if newest else "400"
-            prefix = (
-                f'<span style="color:{color};">{caption.speaker}: </span>'
-                if caption.speaker
-                else ""
-            )
-            text = (
-                caption.text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            )
-            parts.append(
-                f'<div style="margin-top:2px; font-weight:{weight};">{prefix}'
-                f'<span style="color:{_blend("#f2f4f8", alpha)};">{text}</span></div>'
-            )
+            font_weight = "700" if newest else "600"
+            source = (caption.source or "").strip()
+            rendered: list[tuple[str, str]] = []
+            if source and source != caption.text.strip():
+                rendered.append((source, "400"))
+            rendered.append((caption.text, font_weight))
+            first = True
+            for text, weight in rendered:
+                escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                prefix = (
+                    f'<span style="color:{_blend(_speaker_color(caption.speaker), alpha)};">'
+                    f"{caption.speaker}: </span>"
+                    if first and caption.speaker
+                    else ""
+                )
+                parts.append(
+                    f'<div style="margin-top:2px; font-weight:{weight};">{prefix}'
+                    f'<span style="color:{_blend("#f2f4f8", alpha)};">{escaped}</span></div>'
+                )
+                first = False
         self._label.setText("".join(parts))
         self._adjust_height()
 

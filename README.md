@@ -98,7 +98,8 @@ That creates a `Cicada Local` launcher, an icon, and a `cicada` command on your
 - **Export** to Markdown, SRT or JSON
 - **Set up models…** — one-click download of the speech model, Ollama and the
   local AI model, with progress. No terminal and **no separate Ollama install**.
-- **Settings** — model, language, translation target, Ollama, overlay, database
+- **Settings** — model, language and translation target chosen from dropdowns
+  (auto-detect plus every supported language), Ollama, overlay, database
 
 On first launch the app offers that one-time setup automatically. Everything is
 downloaded into Cicada's data folder and then runs offline.
@@ -150,9 +151,12 @@ With Nix, `nix develop` provides Python, ffmpeg and Ollama in one shell.
 ## The HUD
 
 `cicada hud` runs a translucent overlay above your call. It shows the last few
-captions, colours speakers, and never steals focus. Double-click the panel to toggle
-**click-through** (mouse events pass to the app underneath); drag to move it; `Esc`/closing
-ends the meeting and writes notes.
+captions, colours speakers, and never steals focus. When translation is enabled each
+caption is shown as two synced lines — the original source text above the bold
+translated line. Double-click the panel to toggle **click-through** (mouse events
+pass to the app underneath); drag to move it; `Esc`/closing ends the meeting and
+writes notes. Clicking **Stop recording** in the desktop app also closes the overlay
+once the final segment is saved.
 
 Tune it in `cicada.toml`:
 
@@ -161,7 +165,7 @@ Tune it in `cicada.toml`:
 max_lines = 3
 line_ttl_s = 6.0
 opacity = 0.82
-font_size = 22
+font_size = 26
 position = "bottom"   # bottom | top | center
 click_through = false
 ```
@@ -288,6 +292,42 @@ HUD stays decoupled: the core never imports Qt.
 - **No model weights in git** — they are fetched on demand and ignored.
 - **Notes are best-effort**: a missing Ollama never blocks a meeting from being saved.
 
+## Running on NixOS
+
+From source (recommended — avoids the NixOS ELF loader problem):
+
+```bash
+git clone https://github.com/Muthhvln/cicada-local.git
+cd cicada-local
+./scripts/bootstrap.sh      # venv, deps, Silero, loader wiring
+./bin/cicada doctor         # check audio, models and Ollama
+./bin/cicada app            # open the desktop app
+```
+
+Or use the flake dev shell, which provides Python, ffmpeg, libsndfile and Ollama:
+
+```bash
+nix develop
+./bin/cicada app
+```
+
+To install a launcher and icon into your app menu:
+
+```bash
+./scripts/install-desktop.sh
+```
+
+The prebuilt release binary must be run through an FHS environment on NixOS:
+
+```bash
+nix-shell -p steam-run --run 'steam-run ./dist/Cicada Local'   # desktop
+nix-shell -p steam-run --run 'steam-run ./dist/cicada doctor'  # CLI
+```
+
+For a persistent Ollama service add `services.ollama.enable = true;` to your NixOS
+configuration (or run `systemctl --user enable --now ollama`). The app can also
+install and start Ollama itself via **Set up models…**.
+
 ## Packaging
 
 ```bash
@@ -303,10 +343,16 @@ archives.
 ## Development
 
 ```bash
+nix develop                             # or: ./scripts/bootstrap.sh
 pip install -e ".[ui,dev,build]"
 ruff check .
 pytest
+./scripts/build.py                      # -> dist/cicada
+./scripts/build.py --app                # -> dist/Cicada Local
 ```
+
+On NixOS use the dev shell (the bare system Python cannot load the pip wheels);
+`ruff` is available via `nix-shell -p ruff --run "ruff check ."`.
 
 The default suite is offline and fast: heavy dependencies are imported lazily and the
 pipeline is tested with deterministic fakes. Real-model checks are opt-in:

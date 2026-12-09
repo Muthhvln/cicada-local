@@ -47,6 +47,46 @@ def test_window_renders_captions(app, tmp_path):
     window.close()
 
 
+def test_window_shows_source_and_translation(app):
+    window = HudWindow()
+    window.set_captions(
+        [
+            Caption(
+                text="हमने बजट भेज दिया",
+                speaker="Speaker 1",
+                start_s=0.0,
+                created_at=0.0,
+                expires_at=1e9,
+                source="we shipped the budget",
+            )
+        ]
+    )
+    html = window._label.text()
+    assert "we shipped the budget" in html
+    assert "हमने बजट भेज दिया" in html
+    # The newest translation is bold; the source line stays lighter.
+    assert 'font-weight:700' in html
+    window.close()
+
+
+def test_window_shows_untranslated_caption_once(app):
+    window = HudWindow()
+    window.set_captions(
+        [
+            Caption(
+                text="hello",
+                speaker=None,
+                start_s=0.0,
+                created_at=0.0,
+                expires_at=1e9,
+                source="hello",
+            )
+        ]
+    )
+    assert window._label.text().count("hello") == 1
+    window.close()
+
+
 def test_empty_state_does_not_crash(app):
     window = HudWindow()
     window.set_captions([])

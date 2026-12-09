@@ -62,8 +62,8 @@ def test_settings_roundtrip_writes_config(qapp, meeting, monkeypatch, tmp_path):
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
     dialog = SettingsDialog(cfg)
     dialog.model.setCurrentText("small")
-    dialog.language.setText("Hindi")
-    dialog.translate_to.setText("English")
+    dialog.language.setCurrentText("Hindi")
+    dialog.translate_to.setCurrentText("English")
     dialog._save()
 
     assert cfg.stt.model == "small"

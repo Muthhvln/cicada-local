@@ -38,6 +38,9 @@ class SegmentEvent:
     end_s: float
     speaker: str | None = None
     meeting_id: int | None = None
+    # Original (source-language) text when a caption was translated; kept
+    # alongside the caption so UIs can show both.
+    source: str = ""
 
 
 class MeetingPipeline:
@@ -162,11 +165,12 @@ class MeetingPipeline:
         log.debug("[%0.1fs]%s %s", start_s, f" {speaker}:" if speaker else "", text)
 
         caption = text
+        source_text = text
         if self.translated_to and self.llm is not None:
             caption = self._translate_for_caption(text)
 
         if self.on_segment is not None:
-            event = SegmentEvent(caption, start_s, end_s, speaker, meeting_id)
+            event = SegmentEvent(caption, start_s, end_s, speaker, meeting_id, source=source_text)
             try:
                 self.on_segment(event)
             except Exception:  # noqa: BLE001 - a broken front-end must not stop capture

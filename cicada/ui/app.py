@@ -102,7 +102,7 @@ def run_hud(
     window.reposition()
 
     def on_segment(event) -> None:
-        subtitles.push(event.text, event.speaker, event.start_s)
+        subtitles.push_translated(event.source, event.text, event.speaker, event.start_s)
         window.set_captions(subtitles.visible())
 
     def on_failed(message: str) -> None:

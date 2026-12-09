@@ -3,6 +3,20 @@
 All notable changes to Cicada Local are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions use SemVer.
 
+## [0.4.3] — 2026-12-09
+
+### Added
+- Language picker in the desktop Settings (Speech and Notes & translation tabs) so
+  the spoken language and the translation target can be selected from dropdowns
+  instead of typing codes or names.
+- Overlay now shows the source caption and the translated caption together,
+  clearly visible (source line plus bold translation).
+
+### Fixed
+- Clicking **Stop recording** now closes the overlay window after the meeting is
+  saved.
+- Clearer overlay text rendering and larger default caption font.
+
 ## [0.4.2] — 2026-12-09
 
 ### Fixed

@@ -102,7 +102,7 @@ class UIConfig:
     max_lines: int = 3
     line_ttl_s: float = 6.0
     opacity: float = 0.82
-    font_size: int = 22
+    font_size: int = 26
     position: str = "bottom"  # bottom | top | center
     click_through: bool = False
 

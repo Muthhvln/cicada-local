@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 
 from ..config import Config, default_data_dir
 from ..export import export_meeting
-from ..languages import resolve_code, resolve_name
+from ..languages import AUTO_LANGUAGE, LANGUAGE_NAMES, display_names, resolve_code, resolve_name
 from ..store import Store
 
 
@@ -123,8 +123,13 @@ class SettingsDialog(QDialog):
         self.model.setCurrentText(self.config.stt.model)
         form.addRow("Whisper model", self.model)
 
-        self.language = QLineEdit(self.config.stt.language or "")
-        self.language.setPlaceholderText("empty = auto-detect, or hi / Hindi / te …")
+        self.language = QComboBox()
+        self.language.setEditable(True)
+        self.language.setToolTip("Spoken language of the meeting; empty means auto-detect")
+        self.language.addItem(AUTO_LANGUAGE)
+        for name in display_names():
+            self.language.addItem(name)
+        self._set_language_combo(self.config.stt.language)
         form.addRow("Spoken language", self.language)
 
         self.diarize = QCheckBox("Separate speakers (beta, slower)")
@@ -151,8 +156,13 @@ class SettingsDialog(QDialog):
         self.llm_key.setEchoMode(QLineEdit.EchoMode.Password)
         form.addRow("API key", self.llm_key)
 
-        self.translate_to = QLineEdit(self.config.llm.translate_to or "")
-        self.translate_to.setPlaceholderText("empty = no translation, e.g. English / Hindi")
+        self.translate_to = QComboBox()
+        self.translate_to.setEditable(True)
+        self.translate_to.setToolTip("Translate captions/notes into this language")
+        self.translate_to.addItem("No translation (source)")
+        for name in display_names():
+            self.translate_to.addItem(name)
+        self._set_translate_combo(self.config.llm.translate_to)
         form.addRow("Translate into", self.translate_to)
 
         self.setup_button = QPushButton("Set up Ollama and model automatically…")
@@ -214,9 +224,8 @@ class SettingsDialog(QDialog):
         return page
 
     def _save(self) -> None:
-        language = self.language.text().strip()
         try:
-            self.config.stt.language = resolve_code(language)
+            self.config.stt.language = self._language_value()
         except ValueError as exc:
             QMessageBox.warning(self, "Spoken language", str(exc))
             return
@@ -228,7 +237,7 @@ class SettingsDialog(QDialog):
         self.config.llm.base_url = self.llm_url.text().strip()
         self.config.llm.model = self.llm_model.text().strip()
         self.config.llm.api_key = self.llm_key.text().strip()
-        self.config.llm.translate_to = resolve_name(self.translate_to.text().strip())
+        self.config.llm.translate_to = self._translate_value()
 
         self.config.ui.max_lines = self.max_lines.value()
         self.config.ui.line_ttl_s = self.line_ttl.value()
@@ -241,6 +250,29 @@ class SettingsDialog(QDialog):
         path = self.config.save()
         QMessageBox.information(self, "Saved", f"Settings written to\n{path}")
         self.accept()
+
+    # -- language helpers ----------------------------------------------------
+    def _set_language_combo(self, value: str | None) -> None:
+        code = resolve_code(value) if value else None
+        text = (LANGUAGE_NAMES.get(code, code) if code else None) or AUTO_LANGUAGE
+        idx = self.language.findText(text) if text else 0
+        self.language.setCurrentIndex(idx if idx >= 0 else 0)
+
+    def _language_value(self) -> str | None:
+        text = self.language.currentText().strip()
+        if not text or text == AUTO_LANGUAGE:
+            return None
+        return resolve_code(text)
+
+    def _set_translate_combo(self, value: str | None) -> None:
+        idx = 0 if not value else self.translate_to.findText(value)
+        self.translate_to.setCurrentIndex(idx if idx >= 0 else 0)
+
+    def _translate_value(self) -> str | None:
+        text = self.translate_to.currentText().strip()
+        if not text or text == "No translation (source)":
+            return None
+        return resolve_name(text)
 
 
 class MainWindow(QMainWindow):

@@ -156,6 +156,22 @@ def resolve_name(value: str | None) -> str | None:
     return value.strip()
 
 
+AUTO_LANGUAGE = "Auto-detect (default)"
+
+
+def display_names() -> list[str]:
+    """Every Whisper language as a display name, for dropdowns.
+
+    Order follows Whisper's table; names are deduplicated (some aliases map
+    to the same language).
+    """
+    seen: list[str] = []
+    for name in LANGUAGE_NAMES.values():
+        if name not in seen:
+            seen.append(name)
+    return seen
+
+
 def format_table() -> str:
     rows = [f"{code:<4} {name}" for code, name in LANGUAGE_NAMES.items()]
     per_line = 3
