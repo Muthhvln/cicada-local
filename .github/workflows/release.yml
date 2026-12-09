@@ -17,20 +17,16 @@ jobs:
   build:
     name: build ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # A missing hosted macOS runner should not block Linux/Windows assets.
-    continue-on-error: ${{ matrix.os == 'macos-13' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             artifact: cicada-linux-x86_64
-          # Intel runner: far more capacity than the arm64 pool, and the
-          # resulting x86_64 app also runs on Apple Silicon via Rosetta.
-          - os: macos-13
-            artifact: cicada-macos-x86_64
           - os: windows-latest
             artifact: cicada-windows-x86_64
+          # macOS is built by release-macos.yml so a scarce hosted macOS
+          # runner can never hold up the Linux/Windows release.
     steps:
       - uses: actions/checkout@v4
 

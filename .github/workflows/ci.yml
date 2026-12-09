@@ -13,21 +13,16 @@ jobs:
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    # Hosted macOS capacity is often exhausted; don't block Linux/Windows on it.
-    continue-on-error: ${{ matrix.os == 'macos-13' }}
     env:
       QT_QPA_PLATFORM: offscreen
     strategy:
       fail-fast: false
       matrix:
-        # macOS runners are scarce: cover the platform on one interpreter and
-        # spend the wider interpreter matrix on Linux and Windows.
+        # Hosted macOS runners are scarce (capacity shortage since Nov 2026);
+        # macOS is covered by the separate macOS workflow instead of blocking
+        # the Linux/Windows test matrix.
         os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.12", "3.14"]
-        include:
-          # Intel runner: the arm64 pool often has no capacity for hours.
-          - os: macos-13
-            python: "3.12"
 
     steps:
       - uses: actions/checkout@v4

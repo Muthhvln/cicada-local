@@ -338,8 +338,11 @@ python scripts/build.py          # -> dist/cicada (or dist/cicada.exe)
 
 The PyInstaller bundle includes the engines and the Qt HUD but **not** model weights;
 first run downloads Silero and Whisper into the user data dir. Tagging `v*` triggers
-`.github/workflows/release.yml`, which tests and publishes Linux, macOS and Windows
-archives.
+`.github/workflows/release.yml`, which tests and publishes the Linux and Windows
+archives. macOS is built by `.github/workflows/release-macos.yml`: GitHub-hosted
+macOS runners have been scarce since November 2026, so the macOS asset can lag
+behind (or be missing) without affecting the other platforms. On macOS you can
+always install from source with `./scripts/bootstrap.sh`.
 
 ## Development
 

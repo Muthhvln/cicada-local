@@ -1,0 +1,60 @@
+name: Release macOS
+
+# macOS runners are frequently unavailable (GitHub capacity shortage since
+# November 2026). Keeping this workflow separate means a queued macOS job can
+# never block the Linux/Windows release or the main CI matrix.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish (e.g. v0.4.3)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build macos-x86_64
+    # Intel pool: the arm64 pool is the one most affected by the shortage,
+    # and the x86_64 app still runs on Apple Silicon through Rosetta.
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[ui,build,dev]"
+
+      - name: Test before shipping
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -q
+
+      - name: Build binaries
+        run: |
+          python scripts/build.py
+          python scripts/build.py --app
+
+      - name: Package
+        run: |
+          mkdir -p release
+          cp dist/cicada release/
+          cp -R "dist/Cicada Local.app" release/
+          cp README.md LICENSE NOTICE release/
+          tar -czf "cicada-macos-x86_64.tar.gz" -C release .
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: cicada-macos-x86_64.tar.gz
+          generate_release_notes: true
