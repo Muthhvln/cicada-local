@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import signal
 import sys
 import threading
 
@@ -24,6 +26,7 @@ class CaptureWorker(QObject):
 
     segment = Signal(object)
     failed = Signal(str)
+    status = Signal(str)
     finished = Signal()
 
     def __init__(self, pipeline: MeetingPipeline, capture: AudioCapture) -> None:
@@ -39,6 +42,9 @@ class CaptureWorker(QObject):
     def run(self) -> None:
         pump = FramePump(self.pipeline)
         try:
+            self.status.emit("Loading the speech model…")
+            self.pipeline.warmup()
+            self.status.emit("Listening…")
             with self.capture:
                 for frame in self.capture.frames():
                     if self._stop.is_set():
@@ -107,9 +113,25 @@ def run_hud(
         # Never leave the user with a frozen overlay: surface the error, then exit.
         QTimer.singleShot(2500, app.quit)
 
+    def on_status(message: str) -> None:
+        window.setWindowTitle(f"Cicada — {message}")
+
     worker.segment.connect(on_segment)
     worker.failed.connect(on_failed)
+    worker.status.connect(on_status)
     worker.finished.connect(app.quit)
+
+    def request_stop(*_args) -> None:
+        """Graceful stop from the desktop app's Stop button (SIGTERM).
+
+        The capture loop notices quickly, then flushes the final segment and
+        writes notes before the worker's ``finished`` signal quits the app.
+        """
+        worker.stop()
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(ValueError, OSError):
+            signal.signal(sig, request_stop)
 
     # Expire old captions from the overlay.
     prune = QTimer(window)
@@ -127,8 +149,9 @@ def run_hud(
         code = app.exec()
     finally:
         worker.stop()
-        thread.join(timeout=5.0)
-        store.close()
+        thread.join(timeout=30.0)
+        if not thread.is_alive():
+            store.close()
     return int(code)
 
 

@@ -10,6 +10,7 @@ CTranslate2 Whisper implementation locally:
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -29,12 +30,22 @@ class Transcription:
 class Transcriber(Protocol):
     def transcribe(self, audio: np.ndarray, language: str | None = None) -> Transcription: ...
 
+    def detect_language(self, audio: np.ndarray) -> str | None: ...
+
+    def warmup(self) -> None: ...
+
 
 class NullTranscriber:
     """No-op transcriber used when STT is disabled (e.g. unit tests)."""
 
     def transcribe(self, audio: np.ndarray, language: str | None = None) -> Transcription:
         return Transcription(text="", language=language)
+
+    def detect_language(self, audio: np.ndarray) -> str | None:
+        return None
+
+    def warmup(self) -> None:
+        return None
 
 
 def _resolve_device(device: str, compute_type: str) -> tuple[str, str]:
@@ -79,14 +90,67 @@ class FasterWhisperTranscriber:
         if self._model is None:
             from faster_whisper import WhisperModel
 
-            log.info("loading faster-whisper %s on %s (%s)", self.model_name, self.device, self.compute_type)
-            self._model = WhisperModel(
-                self.model_name,
-                device=self.device,
-                compute_type=self.compute_type,
-                download_root=self.download_root,
-            )
+            def build(device: str, compute_type: str):
+                log.info(
+                    "loading faster-whisper %s on %s (%s)",
+                    self.model_name,
+                    device,
+                    compute_type,
+                )
+                # CTranslate2 defaults to 4 threads; use the whole machine so
+                # file transcription and live captions are noticeably faster.
+                cpu_threads = max(1, os.cpu_count() or 4) if device == "cpu" else 0
+                return WhisperModel(
+                    self.model_name,
+                    device=device,
+                    compute_type=compute_type,
+                    cpu_threads=cpu_threads,
+                    download_root=self.download_root,
+                )
+
+            try:
+                self._model = build(self.device, self.compute_type)
+            except Exception as exc:  # noqa: BLE001 - GPU libraries may be missing
+                if self.device == "cpu":
+                    raise
+                log.warning(
+                    "could not load the speech model on %s (%s); falling back to CPU",
+                    self.device,
+                    exc,
+                )
+                self.device, self.compute_type = "cpu", "int8"
+                self._model = build(self.device, self.compute_type)
         return self._model
+
+    def warmup(self) -> None:
+        """Load the model before capture starts, hiding the one-time delay."""
+        try:
+            self._load()
+        except Exception as exc:  # noqa: BLE001 - a real error surfaces on transcribe
+            log.info("model warmup failed: %s", exc)
+
+    def detect_language(self, audio: np.ndarray) -> str | None:
+        """Detect the language once, so per-segment calls can skip detection."""
+        if audio.size == 0:
+            return None
+        try:
+            model = self._load()
+            # 30 s is plenty for language detection and keeps long files fast.
+            sample = np.asarray(audio[: 16_000 * 30], dtype=np.float32)
+            code, _prob, _all = model.detect_language(
+                sample,
+                vad_filter=True,
+                language_detection_segments=1,
+            )
+            return code or None
+        except Exception as exc:  # noqa: BLE001 - detection is an optimisation
+            log.debug("language detection failed: %s", exc)
+            return None
+
+    def _force_cpu(self) -> None:
+        log.warning("retrying the speech model on CPU")
+        self.device, self.compute_type = "cpu", "int8"
+        self._model = None
 
     def transcribe(self, audio: np.ndarray, language: str | None = None) -> Transcription:
         # Accept names too ("Hindi"), not just codes; "" means autodetect.
@@ -96,18 +160,33 @@ class FasterWhisperTranscriber:
             language = language or None
         if audio.size == 0:
             return Transcription(text="", language=language)
-        model = self._load()
-        segments, info = model.transcribe(
-            np.asarray(audio, dtype=np.float32),
-            language=language,
-            beam_size=self.beam_size,
-            vad_filter=False,  # we already segmented with Silero
-            condition_on_previous_text=False,
-            no_speech_threshold=self.no_speech_threshold,
-            log_prob_threshold=self.log_prob_threshold,
-            compression_ratio_threshold=self.compression_ratio_threshold,
-        )
-        kept = [seg.text.strip() for seg in segments if self._keep(seg)]
+        audio = np.asarray(audio, dtype=np.float32)
+
+        def run(model):
+            segments, info = model.transcribe(
+                audio,
+                language=language,
+                beam_size=self.beam_size,
+                vad_filter=False,  # we already segmented with Silero
+                without_timestamps=True,  # segment times come from the VAD
+                condition_on_previous_text=False,
+                no_speech_threshold=self.no_speech_threshold,
+                log_prob_threshold=self.log_prob_threshold,
+                compression_ratio_threshold=self.compression_ratio_threshold,
+            )
+            kept = [seg.text.strip() for seg in segments if self._keep(seg)]
+            return kept, info
+
+        try:
+            kept, info = run(self._load())
+        except Exception as exc:  # noqa: BLE001 - CUDA libs can be missing at run time
+            message = str(exc).lower()
+            if self.device == "cpu" or not any(
+                hint in message for hint in ("cublas", "cuda", "cudnn")
+            ):
+                raise
+            self._force_cpu()
+            kept, info = run(self._load())
         text = " ".join(part for part in kept if part).strip()
         return Transcription(text=text, language=getattr(info, "language", language))
 
@@ -170,3 +249,9 @@ class EchoTranscriber:
     def transcribe(self, audio: np.ndarray, language: str | None = None) -> Transcription:
         self.calls += 1
         return Transcription(text=self.phrase if audio.size else "", language=language)
+
+    def detect_language(self, audio: np.ndarray) -> str | None:
+        return None
+
+    def warmup(self) -> None:
+        return None

@@ -90,7 +90,8 @@ Install once, then use it from your application menu:
 That creates a `Cicada Local` launcher, an icon, and a `cicada` command on your
 `PATH`. From the app you can:
 
-- **Record live captions** — opens the floating overlay (system audio or mic)
+- **Record live captions** — opens the floating overlay; the same button becomes
+  **Stop recording**, which saves the final segment and notes
 - **Import file…** — transcribe any audio/video without touching a terminal
 - **Browse & search** every stored meeting
 - **Read notes** (summary and translation) next to the transcript
@@ -203,10 +204,12 @@ enabled = true
 translate_to = "English"
 ```
 
-Translation needs a local LLM. **In the desktop app you do not install Ollama
-yourself:** open **Set up models…** (or accept the first-launch offer) and Cicada
-downloads Ollama and `qwen2.5:3b` for you. Terminal users can instead run
-`ollama serve` and `ollama pull qwen2.5:3b`, or point `[llm]` at any
+Translation needs a local LLM. **In the desktop app you do not install Ollama or
+choose a model yourself:** open **Set up models…** (or accept the first-launch
+offer) and Cicada downloads Ollama and `qwen2.5:3b` for you. If a different chat
+model is already installed it is reused automatically; if none is installed, the
+configured model is fetched the first time translation runs. Terminal users can
+instead run `ollama serve` and `ollama pull qwen2.5:3b`, or point `[llm]` at any
 OpenAI-compatible endpoint. If it is unavailable, captions fall back to the
 original language instead of disappearing. The stored transcript always keeps the
 source language; the translated text is saved as a `translation` note at the end.

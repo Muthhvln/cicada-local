@@ -20,23 +20,45 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..config import Config
+from ..config import Config, default_data_dir
 from ..models import download_silero, prefetch_whisper, silero_ready, whisper_cached
 
 
+def _setup_marker():
+    return default_data_dir() / "setup-complete"
+
+
+def setup_complete() -> bool:
+    """Whether the in-app setup finished successfully before."""
+    return _setup_marker().is_file()
+
+
+def mark_setup_complete() -> None:
+    marker = _setup_marker()
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("ok\n", encoding="utf-8")
+    except OSError:
+        pass  # a read-only data dir must not break a successful setup
+
+
 def setup_needed(cfg: Config) -> bool:
-    """Cheap check used to offer setup on first launch."""
-    from ..ollama_manager import find_binary, has_model, is_local_endpoint, is_running
+    """Cheap check used to offer setup on first launch.
+
+    Only the speech assets are hard requirements. The assistant stack is
+    prepared lazily on first use, so a stopped Ollama server or a model that
+    was moved must not make the first-run dialog reappear on every launch.
+    """
+    from ..ollama_manager import find_binary, is_local_endpoint
 
     if not silero_ready(cfg.vad_model_path()):
         return True
     if not whisper_cached(cfg.stt.model):
         return True
-    return (
-        cfg.llm.enabled
-        and is_local_endpoint(cfg)
-        and (find_binary() is None or not is_running(cfg, timeout_s=0.8) or not has_model(cfg))
-    )
+    if setup_complete():
+        return False
+    # Never installed Ollama at all: offer the one-click download once.
+    return cfg.llm.enabled and is_local_endpoint(cfg) and find_binary() is None
 
 
 class SetupWorker(QThread):
@@ -105,6 +127,7 @@ class SetupWorker(QThread):
                     self.log.emit(f"✓ Model “{cfg.llm.model}” ready")
 
             self.done.emit(True, "Everything is ready.")
+            mark_setup_complete()
         except Exception as exc:  # noqa: BLE001 - shown in the dialog
             self.log.emit(f"✗ {exc}")
             self.done.emit(False, str(exc))

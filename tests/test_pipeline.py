@@ -140,6 +140,32 @@ def test_translation_failure_falls_back_to_source_text(tmp_path):
     pipeline.store.close()
 
 
+def test_file_translation_runs_once_and_is_saved_without_a_summary(tmp_path):
+    import soundfile as sf
+
+    t = np.arange(SR) / SR
+    speech = (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+    audio = np.concatenate([np.zeros(SR // 2, np.float32), speech, np.zeros(SR, np.float32)])
+    path = tmp_path / "meeting.wav"
+    sf.write(path, audio, SR)
+
+    pipeline = make_pipeline(tmp_path)
+    translator = FakeTranslator({})
+    pipeline.llm = translator
+
+    result = pipeline.process_file(
+        path, title="Translated file", summarize=False, translate_to="Hindi"
+    )
+
+    # One call over the whole transcript, not one per VAD segment.
+    assert len(translator.calls) == 1
+    transcript = pipeline.store.transcript_text(result["meeting_id"])
+    assert translator.calls[0] == (transcript, "Hindi")
+    note = pipeline.store.get_note(result["meeting_id"], "translation")
+    assert note == f"[Hindi] {transcript}"
+    pipeline.store.close()
+
+
 def test_broken_callback_does_not_break_capture(tmp_path):
     pipeline = make_pipeline(tmp_path)
 

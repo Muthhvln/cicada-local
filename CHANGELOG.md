@@ -3,6 +3,28 @@
 All notable changes to Cicada Local are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions use SemVer.
 
+## [0.4.2] — 2026-12-09
+
+### Fixed
+- **Auto-detect language** now detects once per meeting and reuses the result,
+  instead of re-detecting unreliable short snippets for every caption.
+- **Translation works without manual setup**: the local Ollama server is
+  started automatically, any installed chat model is reused, and the configured
+  model is downloaded automatically the first time translation or notes run.
+- **Translation no longer slows file imports**: imported files translate the
+  final transcript once instead of calling the LLM for every VAD segment.
+- **Setup no longer pops up on every launch**: a successful setup is recorded,
+  and a stopped Ollama server or a missing model is prepared lazily instead of
+  triggering the first-run dialog again.
+- **Stop recording button**: the desktop Record button now toggles to
+  “Stop recording”, which stops capture, flushes the last segment and saves
+  notes before the app returns to idle.
+
+### Changed
+- Transcription is faster on multi-core CPUs: faster-whisper now uses all
+  available threads, and the speech model is loaded before capture begins so
+  the first caption is not delayed.
+
 ## [0.4.1] — 2026-12-09
 
 ### Fixed

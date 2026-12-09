@@ -21,7 +21,7 @@ import numpy as np
 from .audio import iter_frames, read_audio
 from .config import Config
 from .diarize import Diarizer, NullDiarizer, make_diarizer
-from .llm import LLM, OllamaLLM
+from .llm import LLM, ManagedOllamaLLM
 from .store import Store
 from .stt import Transcriber
 from .vad import VADFn, VADSegmenter, make_vad
@@ -94,9 +94,7 @@ class MeetingPipeline:
             log_prob_threshold=config.stt.log_prob_threshold,
             compression_ratio_threshold=config.stt.compression_ratio_threshold,
         )
-        llm = OllamaLLM(
-            config.llm.base_url, config.llm.model, config.llm.api_key, config.llm.timeout_s
-        ) if config.llm.enabled else None
+        llm = ManagedOllamaLLM(config) if config.llm.enabled else None
         if config.llm.translate_to and llm is None:
             log.warning(
                 "translation requested (%s) but [llm] enabled=false; captions stay in the source language",
@@ -121,6 +119,12 @@ class MeetingPipeline:
         )
 
     # -- session lifecycle --------------------------------------------------
+    def warmup(self) -> None:
+        """Load the speech model before the first segment arrives."""
+        warm = getattr(self.transcriber, "warmup", None)
+        if warm is not None:
+            warm()
+
     def begin(self, title: str, source: str = "live") -> int:
         self.meeting_id = self.store.create_meeting(title, source)
         log.info("meeting #%d started: %s", self.meeting_id, title)
@@ -146,6 +150,11 @@ class MeetingPipeline:
         text = result.text.strip()
         if result.language:
             self._language_seen = result.language
+            if self.language is None:
+                # Pin the auto-detected language: detecting it for every
+                # segment is both slow and inconsistent.
+                self.language = result.language
+                log.info("language detected: %s (pinned for this meeting)", self.language)
         if not text:
             return ""
         speaker = self.diarizer.assign(audio)
@@ -191,15 +200,18 @@ class MeetingPipeline:
         self.store.end_meeting(meeting_id, self._language_seen)
 
         notes: dict[str, str] = {}
-        if self.llm is not None and summarize:
+        # A file/record run passes the target explicitly; live caption runs
+        # only need the final note when notes were requested too.
+        target = translate_to or (self.translated_to if summarize else None)
+        if self.llm is not None and (summarize or target):
             transcript = self.store.transcript_text(meeting_id)
             if transcript.strip():
                 try:
-                    summary = self.llm.summarize(transcript)
-                    if summary:
-                        self.store.set_note(meeting_id, "summary", summary)
-                        notes["summary"] = summary
-                    target = translate_to or self.translated_to
+                    if summarize:
+                        summary = self.llm.summarize(transcript)
+                        if summary:
+                            self.store.set_note(meeting_id, "summary", summary)
+                            notes["summary"] = summary
                     if target:
                         translated = self.llm.translate(transcript, target)
                         if translated:
@@ -227,12 +239,42 @@ class MeetingPipeline:
         frame_size: int = 512,
         summarize: bool = True,
         translate_to: str | None = None,
+        on_progress: Callable[[float], None] | None = None,
     ) -> dict:
         p = Path(path)
         audio = read_audio(p, self.sample_rate)
         self.begin(title or p.stem, source="file")
-        for frame in iter_frames(audio, frame_size):
-            self.feed(frame)
+
+        # Detect once on the whole recording instead of on every segment.
+        if self.language is None:
+            detect = getattr(self.transcriber, "detect_language", None)
+            if detect is not None:
+                code = detect(audio)
+                if code:
+                    self.language = code
+                    self._language_seen = code
+                    log.info("language detected: %s", code)
+
+        total = max(1, len(audio))
+        done = 0
+        last_report = 0.0
+        import time
+
+        # File transcription translates once at the end. Translating every
+        # caption would make imports several times slower for no benefit.
+        live_target = self.translated_to
+        self.translated_to = None
+        try:
+            for frame in iter_frames(audio, frame_size):
+                self.feed(frame)
+                done += len(frame)
+                if on_progress is not None:
+                    now = time.monotonic()
+                    if now - last_report >= 0.4 or done >= total:
+                        last_report = now
+                        on_progress(min(1.0, done / total))
+        finally:
+            self.translated_to = live_target
         return self.end(summarize=summarize, translate_to=translate_to)
 
 

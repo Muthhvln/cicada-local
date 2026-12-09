@@ -193,3 +193,9 @@ class HudWindow(QWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             self.set_click_through(not self._click_through)
         super().mouseDoubleClickEvent(event)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802
+        if event.key() == Qt.Key.Key_Escape:
+            self.close()
+            return
+        super().keyPressEvent(event)

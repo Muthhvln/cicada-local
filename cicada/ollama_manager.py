@@ -160,6 +160,71 @@ def has_model(cfg: Config) -> bool:
     return any(name == want or name.split(":", 1)[0] == short for name in installed_models(cfg))
 
 
+def best_installed_model(cfg: Config) -> str | None:
+    """Pick a usable chat model from what is already on disk.
+
+    Prefers the configured model, then common small chat models, then any
+    non-embedding model. This is what makes translation work when the user
+    downloaded a different model than the default.
+    """
+    names = installed_models(cfg)
+    if not names:
+        return None
+    want = cfg.llm.model
+    short = want.split(":", 1)[0]
+    for name in names:
+        if name == want or name.split(":", 1)[0] == short:
+            return want
+    for preferred in ("qwen2.5:3b", "qwen2.5", "qwen2.5:1.5b", "llama3.2:3b", "llama3.2", "gemma3"):
+        for name in names:
+            if name == preferred or name.split(":", 1)[0] == preferred:
+                return name
+    for name in names:
+        if "embed" not in name.lower():
+            return name
+    return None
+
+
+def ensure_local_llm(
+    cfg: Config,
+    pull_missing: bool = False,
+    progress: Progress | None = None,
+) -> str | None:
+    """Start a local Ollama and return a model that can actually be used.
+
+    Returns ``None`` when no local installation/model exists; cloud endpoints
+    are passed through unchanged. When ``pull_missing`` is true (translation
+    or notes were requested) the configured model is downloaded automatically
+    instead of leaving the user to pick one.
+    """
+    if not cfg.llm.enabled:
+        return None
+    if not is_local_endpoint(cfg):
+        return cfg.llm.model
+    if not is_running(cfg):
+        binary = find_binary()
+        if binary is None:
+            return None
+        try:
+            start_server(cfg, binary=binary)
+        except Exception as exc:  # noqa: BLE001 - notes are best-effort
+            log.info("could not start Ollama: %s", exc)
+            return None
+    model = best_installed_model(cfg)
+    if model is None and pull_missing:
+        try:
+            log.info("no chat model installed; fetching %r automatically", cfg.llm.model)
+            pull_model(cfg, progress)
+            model = cfg.llm.model
+        except Exception as exc:  # noqa: BLE001 - chat will report the failure
+            log.info("could not download %r: %s", cfg.llm.model, exc)
+            return None
+    if model and model != cfg.llm.model:
+        log.info("using installed model %r instead of %r", model, cfg.llm.model)
+        cfg.llm.model = model
+    return model
+
+
 def start_server(cfg: Config, binary: Path | None = None, wait_s: float = 30.0) -> None:
     """Start ``ollama serve`` detached and wait until it answers."""
     if is_running(cfg):

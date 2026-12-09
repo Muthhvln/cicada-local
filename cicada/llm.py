@@ -71,6 +71,46 @@ class OllamaLLM:
         )
 
 
+class ManagedOllamaLLM(OllamaLLM):
+    """Ollama client that starts the server and picks a model on first use.
+
+    This is what makes translation work without the user starting anything:
+    the first summary/translation lazily ensures the local server is up and
+    falls back to an installed model when the configured one is missing.
+    """
+
+    def __init__(self, config, **kwargs) -> None:
+        super().__init__(
+            config.llm.base_url,
+            config.llm.model,
+            config.llm.api_key,
+            config.llm.timeout_s,
+            **kwargs,
+        )
+        self._config = config
+        self._prepared = False
+
+    def _prepare(self) -> None:
+        if self._prepared:
+            return
+        self._prepared = True
+        try:
+            from .ollama_manager import ensure_local_llm
+
+            # Translation is requested but no chat model may be installed yet.
+            # Pull the configured one automatically so the user never has to
+            # choose or fetch a model by hand.
+            model = ensure_local_llm(self._config, pull_missing=True)
+            if model:
+                self.model = model
+        except Exception as exc:  # noqa: BLE001 - chat will surface a clear error
+            log.info("could not prepare the local LLM: %s", exc)
+
+    def chat(self, system: str, user: str) -> str:
+        self._prepare()
+        return super().chat(system, user)
+
+
 class NullLLM:
     def chat(self, system: str, user: str) -> str:
         return ""

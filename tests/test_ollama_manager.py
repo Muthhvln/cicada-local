@@ -82,3 +82,33 @@ def test_safe_extract_tar_skips_traversal(tmp_path):
     om._safe_extract_tar(archive, target)
     assert (target / "bin" / "ollama").read_text() == "ok"
     assert not (tmp_path / "escaped.txt").exists()
+
+
+def test_best_installed_model_prefers_configured(monkeypatch):
+    cfg = Config()
+    monkeypatch.setattr(om, "installed_models", lambda _cfg: ["llama3.2:3b"])
+    assert om.best_installed_model(cfg) == "llama3.2:3b"
+    monkeypatch.setattr(om, "installed_models", lambda _cfg: ["qwen2.5:3b"])
+    assert om.best_installed_model(cfg) == "qwen2.5:3b"
+
+
+def test_ensure_local_llm_pulls_missing_model_automatically(monkeypatch):
+    cfg = Config()
+    pulled = []
+    monkeypatch.setattr(om, "is_local_endpoint", lambda _cfg: True)
+    monkeypatch.setattr(om, "is_running", lambda _cfg: True)
+    monkeypatch.setattr(om, "best_installed_model", lambda _cfg: None)
+    monkeypatch.setattr(om, "pull_model", lambda c, progress=None: pulled.append(c.llm.model))
+
+    assert om.ensure_local_llm(cfg, pull_missing=True) == cfg.llm.model
+    assert pulled == [cfg.llm.model]
+
+
+def test_ensure_local_llm_never_pulls_unless_asked(monkeypatch):
+    cfg = Config()
+    monkeypatch.setattr(om, "is_local_endpoint", lambda _cfg: True)
+    monkeypatch.setattr(om, "is_running", lambda _cfg: True)
+    monkeypatch.setattr(om, "best_installed_model", lambda _cfg: None)
+    monkeypatch.setattr(om, "pull_model", lambda *a, **k: pytest.fail("must not pull"))
+
+    assert om.ensure_local_llm(cfg) is None

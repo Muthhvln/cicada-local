@@ -285,7 +285,7 @@ class MainWindow(QMainWindow):
 
         self.record_button = QPushButton("●  Record live captions")
         self.record_button.setMinimumHeight(38)
-        self.record_button.clicked.connect(self.record_live)
+        self.record_button.clicked.connect(self.toggle_recording)
         left_layout.addWidget(self.record_button)
         splitter.addWidget(left)
 
@@ -437,8 +437,39 @@ class MainWindow(QMainWindow):
             return [sys.executable, *args]
         return [sys.executable, "-m", "cicada", *args]
 
+    def _is_recording(self) -> bool:
+        return (
+            self._proc is not None
+            and self._proc.state() != QProcess.ProcessState.NotRunning
+        )
+
+    def toggle_recording(self) -> None:
+        """Start live captions, or stop them when a recording is running."""
+        if self._is_recording():
+            self.stop_recording()
+        else:
+            self.record_live()
+
+    def stop_recording(self) -> None:
+        """Ask the overlay process to shut down and save the meeting."""
+        if not self._is_recording():
+            return
+        assert self._proc is not None
+        self.record_button.setEnabled(False)
+        self.record_button.setText("Saving meeting…")
+        self.statusBar().showMessage("Stopping live captions and saving notes…")
+        # SIGTERM is handled by the overlay: it flushes the last audio, writes
+        # notes, then exits. Give it time, but never hang the desktop app.
+        self._proc.terminate()
+        QTimer.singleShot(60_000, self._force_stop)
+
+    def _force_stop(self) -> None:
+        if self._is_recording():
+            assert self._proc is not None
+            self._proc.kill()
+
     def record_live(self) -> None:
-        if self._proc is not None and self._proc.state() != QProcess.ProcessState.NotRunning:
+        if self._is_recording():
             QMessageBox.information(self, "Recording", "Live captions are already running.")
             return
         default = f"Meeting {datetime.now().strftime('%Y-%m-%d %H:%M')}"
@@ -462,12 +493,16 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Recording", "Could not start the overlay.")
             self._proc = None
             return
-        self.record_button.setText("●  Recording — close the overlay to stop")
-        self.statusBar().showMessage("Live captions running")
+        self.record_button.setEnabled(True)
+        self.record_button.setText("■  Stop recording")
+        self.record_button.setToolTip("Stop the overlay and save this meeting")
+        self.statusBar().showMessage("Live captions running — press Stop when you are done")
 
     def _on_recording_finished(self, *_args) -> None:
         self._proc = None
+        self.record_button.setEnabled(True)
         self.record_button.setText("●  Record live captions")
+        self.record_button.setToolTip("")
         self.statusBar().showMessage("Meeting saved")
         self.refresh()
 
@@ -564,7 +599,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Settings saved — new options apply to the next run")
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
-        if self._proc is not None and self._proc.state() != QProcess.ProcessState.NotRunning:
+        if self._is_recording():
+            assert self._proc is not None
             self._proc.terminate()
             self._proc.waitForFinished(3000)
         if self._worker is not None and self._worker.isRunning():
