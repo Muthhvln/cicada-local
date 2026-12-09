@@ -115,7 +115,8 @@ Release archives ship two builds: `cicada` (terminal) and `Cicada Local`
 From a release archive you do not need the installer:
 
 - **Windows** — unzip and double-click `Cicada Local.exe`
-- **macOS** — unzip and open `Cicada Local.app` (right-click → Open the first time)
+- **macOS** — unzip and open `Cicada Local.app` (right-click → Open the first time).
+  The release app is x86_64 and runs on Apple Silicon through Rosetta.
 - **Linux** — unzip and run `./Cicada Local`, or use `install-desktop.sh` from a checkout
 
 ## Try the demo

@@ -4,6 +4,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish (e.g. v0.4.3)
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -13,15 +18,17 @@ jobs:
     name: build ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     # A missing hosted macOS runner should not block Linux/Windows assets.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    continue-on-error: ${{ matrix.os == 'macos-13' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             artifact: cicada-linux-x86_64
-          - os: macos-latest
-            artifact: cicada-macos-arm64
+          # Intel runner: far more capacity than the arm64 pool, and the
+          # resulting x86_64 app also runs on Apple Silicon via Rosetta.
+          - os: macos-13
+            artifact: cicada-macos-x86_64
           - os: windows-latest
             artifact: cicada-windows-x86_64
     steps:
@@ -85,5 +92,6 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: dist/*.tar.gz
           generate_release_notes: true
